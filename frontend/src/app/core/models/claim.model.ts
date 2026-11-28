@@ -39,3 +39,14 @@ export interface InformationRequest {
   createdAt: string;
   respondedAt?: string;
 }
+
+export interface ClaimAuditLog {
+  id: string;
+  claimId: string;
+  action: string;
+  performedBy: string;
+  fromStatus?: string;
+  toStatus?: string;
+  notes?: string;
+  createdAt: string;
+}

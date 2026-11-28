@@ -1,5 +1,6 @@
 package com.example.claim.claims;
 
+import com.example.claim.audit.AuditService;
 import com.example.claim.claims.dto.CreateClaimRequest;
 import com.example.claim.claims.dto.UpdateClaimRequest;
 import com.example.claim.reference.LineOfBusinessRepository;
@@ -21,6 +22,7 @@ public class ClaimService {
     private final ClaimRepository claimRepository;
     private final MarketRepository marketRepository;
     private final LineOfBusinessRepository lobRepository;
+    private final AuditService auditService;
 
     @Transactional
     public Claim createClaim(CreateClaimRequest request) {
@@ -44,7 +46,10 @@ public class ClaimService {
         claim.setIncidentDetails(request.incidentDetails() != null ? request.incidentDetails() : new HashMap<>());
         claim.setStatus(ClaimStatus.SUBMITTED);
 
-        return claimRepository.save(claim);
+        Claim savedClaim = claimRepository.save(claim);
+        auditService.log(savedClaim.getId(), "CREATE", savedClaim.getClaimantId(), null, "SUBMITTED", "Claim created");
+
+        return savedClaim;
     }
 
     @Transactional(readOnly = true)
@@ -66,7 +71,9 @@ public class ClaimService {
 
         claim.setAssignedOfficerId(officerId);
         claim.setStatus(ClaimStatus.ASSIGNED);
-        return claimRepository.save(claim);
+        Claim savedClaim = claimRepository.save(claim);
+        auditService.log(savedClaim.getId(), "CLAIM_ASSIGNED", officerId, claim.getStatus().name(), savedClaim.getStatus().name(), "Picked up by officer");
+        return savedClaim;
     }
 
     @Transactional
@@ -84,7 +91,9 @@ public class ClaimService {
         if (request.settledAmount() != null) {
             claim.setSettledAmount(request.settledAmount());
         }
-        return claimRepository.save(claim);
+        Claim savedClaim = claimRepository.save(claim);
+        auditService.log(savedClaim.getId(), "STATUS_UPDATED", savedClaim.getAssignedOfficerId() != null ? savedClaim.getAssignedOfficerId() : "SYSTEM", claim.getStatus().name(), savedClaim.getStatus().name(), "Claim updated");
+        return savedClaim;
     }
 
     private ClaimStatus parseStatus(String status) {

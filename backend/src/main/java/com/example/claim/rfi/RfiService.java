@@ -1,5 +1,6 @@
 package com.example.claim.rfi;
 
+import com.example.claim.audit.AuditService;
 import com.example.claim.claims.Claim;
 import com.example.claim.claims.ClaimRepository;
 import com.example.claim.claims.ClaimStatus;
@@ -19,6 +20,7 @@ public class RfiService {
 
     private final InformationRequestRepository rfiRepository;
     private final ClaimRepository claimRepository;
+    private final AuditService auditService;
 
     @Transactional(readOnly = true)
     public List<InformationRequest> getByClaimId(UUID claimId) {
@@ -45,7 +47,9 @@ public class RfiService {
         rfi.setRequestedBy(requestedBy);
         rfi.setQuestion(question);
         rfi.setStatus("OPEN");
-        return rfiRepository.save(rfi);
+        InformationRequest savedRfi = rfiRepository.save(rfi);
+        auditService.log(claimId, "RFI_REQUESTED", requestedBy, "IN_REVIEW", "PENDING_INFO", question);
+        return savedRfi;
     }
 
     @Transactional

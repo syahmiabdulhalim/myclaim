@@ -1,53 +1,107 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { ClaimService } from '../../core/services/claim.service';
 import { RoleService } from '../../core/services/role.service';
-import { Claim } from '../../core/models/claim.model';
+import { Claim, ClaimAuditLog } from '../../core/models/claim.model';
 
 @Component({
   selector: 'app-staff',
   standalone: true,
+  imports: [DatePipe],
   template: `
-    <h2>Staff Workbench — Claims Queue</h2>
-
-    @if (errorMessage()) {
-      <div style="padding:12px; margin-bottom:16px; background:#fee2e2; color:#991b1b; border:1px solid #f87171; border-radius:6px; display:flex; justify-content:space-between;">
-        <span>{{ errorMessage() }}</span>
-        <button (click)="errorMessage.set('')" style="background:none; border:none; cursor:pointer; font-weight:bold;">✕</button>
+    <div class="space-y-6">
+      <div class="flex items-center justify-between">
+        <h2 class="text-2xl font-bold text-slate-900">Staff Workbench — Claims Queue</h2>
+        <button (click)="loadClaims()" class="px-3 py-1.5 text-sm bg-slate-100 hover:bg-slate-200 rounded-md border border-slate-300 cursor-pointer">
+          Refresh
+        </button>
       </div>
-    }
 
-    <table border="1" cellpadding="8" cellspacing="0" style="width:100%; border-collapse:collapse;">
-      <tr><th>Claim #</th><th>Market</th><th>LOB</th><th>Status</th><th>Officer</th><th>Actions</th></tr>
-      @for (c of claims(); track c.id) {
-        <tr>
-          <td>{{ c.claimNumber }}</td>
-          <td>{{ c.marketCode }}</td>
-          <td>{{ c.lobCode }}</td>
-          <td><strong>{{ c.status }}</strong></td>
-          <td>{{ c.assignedOfficerId || '-' }}</td>
-          <td style="display:flex; gap:6px; flex-wrap:wrap;">
-            @if (c.status === 'SUBMITTED') {
-              <button (click)="pickUp(c.id)">Pick Up</button>
-            }
-            @if (c.status === 'ASSIGNED') {
-              <button (click)="transition(c.id, 'IN_REVIEW')">Start Review</button>
-              <button (click)="transition(c.id, 'REJECTED')">Reject</button>
-            }
-            @if (c.status === 'IN_REVIEW') {
-              <button (click)="requestInfo(c.id)">Request Info (RFI)</button>
-              <button (click)="approve(c.id)">Approve</button>
-              <button (click)="transition(c.id, 'REJECTED')">Reject</button>
-            }
-            @if (c.status === 'APPROVED') {
-              <button (click)="transition(c.id, 'SETTLED')">Settle</button>
-            }
-            @if (c.status === 'PENDING_INFO') {
-              <span style="font-size:12px; color:#b45309;">Waiting for Claimant...</span>
-            }
-          </td>
-        </tr>
+      @if (errorMessage()) {
+        <div class="p-3 bg-red-50 border border-red-300 text-red-800 rounded-lg flex justify-between items-center text-sm">
+          <span>{{ errorMessage() }}</span>
+          <button (click)="errorMessage.set('')" class="font-bold px-2 cursor-pointer">✕</button>
+        </div>
       }
-    </table>
+
+      <div class="overflow-x-auto bg-white border border-slate-200 rounded-lg shadow-sm">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-xs">
+            <tr>
+              <th class="px-4 py-3">Claim #</th>
+              <th class="px-4 py-3">Market</th>
+              <th class="px-4 py-3">LOB</th>
+              <th class="px-4 py-3">Status</th>
+              <th class="px-4 py-3">Officer</th>
+              <th class="px-4 py-3">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            @for (c of claims(); track c.id) {
+              <tr class="hover:bg-slate-50">
+                <td class="px-4 py-3 font-medium text-slate-900">{{ c.claimNumber }}</td>
+                <td class="px-4 py-3">{{ c.marketCode }}</td>
+                <td class="px-4 py-3">{{ c.lobCode }}</td>
+                <td class="px-4 py-3">
+                  <span [class]="badgeClass(c.status)" class="px-2.5 py-0.5 rounded-full text-xs font-semibold">
+                    {{ c.status }}
+                  </span>
+                </td>
+                <td class="px-4 py-3 text-slate-600">{{ c.assignedOfficerId || '-' }}</td>
+                <td class="px-4 py-3 flex flex-wrap gap-1.5">
+                  @if (c.status === 'SUBMITTED') {
+                    <button (click)="pickUp(c.id)" class="px-2.5 py-1 bg-blue-600 text-white rounded text-xs hover:bg-blue-700 cursor-pointer">Pick Up</button>
+                  }
+                  @if (c.status === 'ASSIGNED') {
+                    <button (click)="transition(c.id, 'IN_REVIEW')" class="px-2.5 py-1 bg-indigo-600 text-white rounded text-xs hover:bg-indigo-700 cursor-pointer">Start Review</button>
+                    <button (click)="transition(c.id, 'REJECTED')" class="px-2.5 py-1 bg-red-600 text-white rounded text-xs hover:bg-red-700 cursor-pointer">Reject</button>
+                  }
+                  @if (c.status === 'IN_REVIEW') {
+                    <button (click)="requestInfo(c.id)" class="px-2.5 py-1 bg-amber-600 text-white rounded text-xs hover:bg-amber-700 cursor-pointer">Request Info</button>
+                    <button (click)="approve(c.id)" class="px-2.5 py-1 bg-emerald-600 text-white rounded text-xs hover:bg-emerald-700 cursor-pointer">Approve</button>
+                    <button (click)="transition(c.id, 'REJECTED')" class="px-2.5 py-1 bg-red-600 text-white rounded text-xs hover:bg-red-700 cursor-pointer">Reject</button>
+                  }
+                  @if (c.status === 'APPROVED') {
+                    <button (click)="transition(c.id, 'SETTLED')" class="px-2.5 py-1 bg-slate-800 text-white rounded text-xs hover:bg-slate-900 cursor-pointer">Settle</button>
+                  }
+                  <button (click)="viewHistory(c)" class="px-2.5 py-1 bg-slate-100 text-slate-700 border border-slate-300 rounded text-xs hover:bg-slate-200 cursor-pointer">
+                    History
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (selectedClaimNumber()) {
+        <div class="bg-white border border-slate-200 rounded-lg p-5 shadow-sm">
+          <div class="flex justify-between items-center mb-3">
+            <h3 class="font-semibold text-slate-900">Audit Trail — {{ selectedClaimNumber() }}</h3>
+            <button (click)="selectedClaimNumber.set('')" class="text-xs text-slate-500 hover:text-slate-800 cursor-pointer">Close</button>
+          </div>
+          <div class="space-y-2 text-sm">
+            @for (log of auditLogs(); track log.id) {
+              <div class="p-3 bg-slate-50 rounded border border-slate-100 flex justify-between items-start">
+                <div>
+                  <span class="font-semibold text-slate-800">{{ log.action }}</span>
+                  <span class="text-slate-500"> by {{ log.performedBy }}</span>
+                  @if (log.fromStatus || log.toStatus) {
+                    <span class="ml-2 text-xs text-blue-700">({{ log.fromStatus || 'NEW' }} → {{ log.toStatus }})</span>
+                  }
+                  @if (log.notes) {
+                    <p class="text-slate-600 mt-0.5">{{ log.notes }}</p>
+                  }
+                </div>
+                <span class="text-xs text-slate-400">{{ log.createdAt | date:'short' }}</span>
+              </div>
+            } @empty {
+              <p class="text-slate-500">No audit entries yet.</p>
+            }
+          </div>
+        </div>
+      }
+    </div>
   `
 })
 export class StaffComponent implements OnInit {
@@ -55,14 +109,32 @@ export class StaffComponent implements OnInit {
   private roleService = inject(RoleService);
 
   claims = signal<Claim[]>([]);
+  auditLogs = signal<ClaimAuditLog[]>([]);
+  selectedClaimNumber = signal<string>('');
   errorMessage = signal<string>('');
 
-  ngOnInit() {
-    this.loadClaims();
-  }
+  ngOnInit() { this.loadClaims(); }
 
   loadClaims() {
     this.claimService.getClaims().subscribe(data => this.claims.set(data));
+  }
+
+  viewHistory(claim: Claim) {
+    this.selectedClaimNumber.set(claim.claimNumber);
+    this.claimService.getAuditLogs(claim.id).subscribe(data => this.auditLogs.set(data));
+  }
+
+  badgeClass(status: string): string {
+    const map: Record<string, string> = {
+      SUBMITTED: 'bg-slate-100 text-slate-700',
+      ASSIGNED: 'bg-blue-100 text-blue-800',
+      IN_REVIEW: 'bg-indigo-100 text-indigo-800',
+      PENDING_INFO: 'bg-amber-100 text-amber-800',
+      APPROVED: 'bg-emerald-100 text-emerald-800',
+      REJECTED: 'bg-red-100 text-red-800',
+      SETTLED: 'bg-slate-800 text-white'
+    };
+    return map[status] || 'bg-slate-100 text-slate-700';
   }
 
   pickUp(id: string) {
@@ -100,8 +172,7 @@ export class StaffComponent implements OnInit {
   }
 
   private handleError(err: any) {
-    const msg = err?.error?.message || 'Action failed. Please refresh and try again.';
-    this.errorMessage.set(msg);
+    this.errorMessage.set(err?.error?.message || 'Action failed. Please refresh and try again.');
     this.loadClaims();
   }
 }

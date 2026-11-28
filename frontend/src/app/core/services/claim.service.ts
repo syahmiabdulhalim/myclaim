@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Claim, InformationRequest, LineOfBusiness, Market } from '../models/claim.model';
+import { Claim, ClaimAuditLog, InformationRequest, LineOfBusiness, Market } from '../models/claim.model';
 @Injectable({ providedIn: 'root' })
 export class ClaimService {
   private http = inject(HttpClient);
@@ -45,5 +45,8 @@ export class ClaimService {
 
   respondRfi(rfiId: string, response: string): Observable<InformationRequest> {
     return this.http.put<InformationRequest>(`${this.baseUrl}/claims/rfis/${rfiId}/respond`, { response });
+  }
+  getAuditLogs(claimId: string): Observable<ClaimAuditLog[]> {
+    return this.http.get<ClaimAuditLog[]>(`${this.baseUrl}/claims/${claimId}/audit`);
   }
 }

@@ -12,8 +12,8 @@ A modular monolith claims management system built with Spring Boot and Angular, 
 - [x] Core Claims CRUD API with flexible `JSONB` incident details
 - [x] Angular frontend with Role Switcher (`Claimant`, `Staff`, `Manager`)
 
-## Phase 2: Workflow & Enhancements (Up Next)
-- [ ] State machine validation for claim lifecycle transitions
-- [ ] Optimistic locking to handle concurrent officer assignments
-- [ ] Request for Information (RFI) workflow & audit history
-- [ ] Dynamic incident forms per Line of Business & UI polish
+## Phase 2: Workflow & Enhancements (Completed)
+- [x] State machine validation for claim lifecycle transitions
+- [x] Optimistic locking (`@Version`) to handle concurrent officer assignments
+- [x] Request for Information (RFI) workflow & Audit Trail history (`V3` & `V4`)
+- [x] Dynamic incident forms per Line of Business & Tailwind CSS UI polish

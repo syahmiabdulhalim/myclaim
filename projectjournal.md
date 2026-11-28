@@ -71,3 +71,20 @@ A running log of architectural decisions, bugs hit, and lessons learned while bu
 - Update the Angular Staff Workbench to support the full state machine flow (`Pick Up` → `Start Review` → `Approve` / `Reject` → `Settle`).
 - Build dynamic `incidentDetails` inputs per Line of Business (Motor vs. Property).
 - Implement the RFI (`PENDING_INFO`) workflow and audit trail.
+
+---
+
+## Entry 4: Phase 2 Completion — RFI, Dynamic Forms, Audit Trail & Tailwind UI
+**Date:** 2026-11-29
+
+### What I Built
+- Added Flyway `V3` (`information_requests`) and `V4` (`claim_audit_logs`) to support the `PENDING_INFO` RFI loop and full claim lifecycle auditing.
+- Built dynamic `incidentDetails` inputs on the Claimant portal (`MOTOR` vs `PROPERTY`) mapped straight to PostgreSQL `JSONB`.
+- Styled the Angular Staff Workbench with Tailwind CSS v4, status badges, and an expandable Audit Trail panel.
+
+### Issues Hit & Lessons Learned
+1. **TypeScript Strict Index Signature (`TS4111`)**
+   - *Symptom:* Binding `[(ngModel)]="incidentDetails.plateNumber"` failed when typed as `Record<string, any>`.
+   - *Fix:* Typed `incidentDetails` as `any` (or an explicit interface) for clean template binding, and ensured `Claim` & `InformationRequest` exports remained intact in `claim.model.ts`.
+2. **Silent `400 Bad Request` on Form Submit**
+   - *Takeaway:* Always wire an `error` callback in Angular `.subscribe({ next, error })` and inspect `HttpErrorResponse.error.details` in DevTools Network to immediately spot which `@Valid` constraint failed on the backend.
