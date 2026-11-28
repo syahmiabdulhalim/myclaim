@@ -8,21 +8,29 @@ import { UserRole } from './core/models/claim.model';
   standalone: true,
   imports: [RouterOutlet],
   template: `
-    <nav style="display:flex; justify-content:space-between; align-items:center; padding:12px 24px; background:#0f172a; color:#fff;">
-      <strong>APAC Claims Platform</strong>
-      <div style="display:flex; gap:8px; align-items:center;">
-        <span style="font-size:13px; opacity:0.8;">User: {{ roleService.currentUserId() }}</span>
-        @for (r of roles; track r) {
-          <button
-            (click)="selectRole(r)"
-            [style.background]="roleService.currentRole() === r ? '#2563eb' : '#334155'"
-            style="color:#fff; border:none; padding:6px 12px; border-radius:6px; cursor:pointer;">
-            {{ r }}
-          </button>
-        }
+    <nav class="bg-slate-900 text-white shadow-sm">
+      <div class="max-w-6xl mx-auto px-6 py-3.5 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <span class="font-bold text-lg tracking-tight">APAC Claims Platform</span>
+          <span class="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
+            {{ roleService.currentUserId() }}
+          </span>
+        </div>
+        <div class="flex items-center gap-2">
+          @for (r of roles; track r) {
+            <button
+              (click)="selectRole(r)"
+              [class]="roleService.currentRole() === r
+                ? 'bg-blue-600 text-white'
+                : 'bg-slate-800 text-slate-300 hover:bg-slate-700'"
+              class="px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer">
+              {{ r }}
+            </button>
+          }
+        </div>
       </div>
     </nav>
-    <main style="padding:24px; max-width:1100px; margin:0 auto; font-family:sans-serif;">
+    <main class="max-w-6xl mx-auto px-6 py-8">
       <router-outlet />
     </main>
   `
