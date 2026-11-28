@@ -2,8 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Claim, LineOfBusiness, Market } from '../models/claim.model';
-
+import { Claim, InformationRequest, LineOfBusiness, Market } from '../models/claim.model';
 @Injectable({ providedIn: 'root' })
 export class ClaimService {
   private http = inject(HttpClient);
@@ -35,5 +34,16 @@ export class ClaimService {
 
   updateClaim(id: string, payload: { status?: string; estimatedReserve?: number; settledAmount?: number }): Observable<Claim> {
     return this.http.put<Claim>(`${this.baseUrl}/claims/${id}`, payload);
+  }
+  getRfis(claimId: string): Observable<InformationRequest[]> {
+    return this.http.get<InformationRequest[]>(`${this.baseUrl}/claims/${claimId}/rfis`);
+  }
+
+  createRfi(claimId: string, requestedBy: string, question: string): Observable<InformationRequest> {
+    return this.http.post<InformationRequest>(`${this.baseUrl}/claims/${claimId}/rfis`, { requestedBy, question });
+  }
+
+  respondRfi(rfiId: string, response: string): Observable<InformationRequest> {
+    return this.http.put<InformationRequest>(`${this.baseUrl}/claims/rfis/${rfiId}/respond`, { response });
   }
 }

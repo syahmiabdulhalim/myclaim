@@ -1,3 +1,5 @@
+export type UserRole = 'CLAIMANT' | 'STAFF' | 'MANAGER';
+
 export interface Market {
   code: string;
   name: string;
@@ -16,13 +18,24 @@ export interface Claim {
   lobCode: string;
   policyNumber: string;
   claimantId: string;
+  assignedOfficerId?: string;
   description: string;
   incidentDetails: Record<string, any>;
   status: string;
-  assignedOfficerId?: string;
-  estimatedReserve: number;
-  settledAmount: number;
+  estimatedReserve?: number;
+  settledAmount?: number;
+  version?: number;
   createdAt: string;
+  updatedAt: string;
 }
 
-export type UserRole = 'CLAIMANT' | 'STAFF' | 'MANAGER';
+export interface InformationRequest {
+  id: string;
+  claimId: string;
+  requestedBy: string;
+  question: string;
+  response?: string;
+  status: 'OPEN' | 'RESPONDED';
+  createdAt: string;
+  respondedAt?: string;
+}
