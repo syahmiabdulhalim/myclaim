@@ -1,0 +1,73 @@
+# Project Journal — APAC Claims Platform (`myclaim`)
+
+A running log of architectural decisions, bugs hit, and lessons learned while building `myclaim` (Spring Boot + PostgreSQL + Angular).
+
+---
+
+## Entry 1: Phase 1 — Backend Foundation, Flyway & CRUD
+**Date:** 2026-11-28
+
+### What I Built
+- Set up a monorepo (`backend/`, `frontend/`, `docker-compose.yml`) with Java 21, Spring Boot 4.2.0, PostgreSQL 16 (port `5433`), and Flyway.
+- Built DB-driven reference tables (`markets`, `lines_of_business`) and the core `claims` table with a PostgreSQL `JSONB` column (`incident_details`) mapped via `@JdbcTypeCode(SqlTypes.JSON)`.
+- Implemented full CRUD endpoints (`/api/v1/reference/*`, `/api/v1/claims/*`), externalized CORS configuration via `application.properties`, and centralized error handling with `GlobalExceptionHandler`.
+
+### Issues Hit & Lessons Learned
+1. **404 on `localhost:8080` (Port Collision)**
+   - *Symptom:* `curl http://localhost:8080/api/v1/reference/markets` returned an HTML 404 from `Apache Tomcat/8.5.24`.
+   - *Root Cause:* Another Tomcat service was already occupying port `8080`, while Spring Boot was running on Tomcat 11 at port `8081`.
+   - *Takeaway:* Always check the server signature in error responses and verify the active port in startup logs.
+
+2. **Empty Array `[]` from Reference Endpoint (Flyway Naming)**
+   - *Symptom:* Endpoint connected to PostgreSQL fine, but `markets` returned `[]`.
+   - *Root Cause:* Renaming `V1__init_phase1.sql` to `init_phase1.sql` caused Flyway to silently ignore the migration. Meanwhile, Hibernate `ddl-auto=update` had created empty tables.
+   - *Fix:* Restored the `V1__init_phase1.sql` naming convention (strictly `V<num>__<desc>.sql` with a double underscore), reset the Docker volume (`docker compose down -v && docker compose up -d`), and switched Hibernate to `ddl-auto=validate` so Flyway owns schema changes.
+
+3. **Missing Validation Dependency**
+   - *Symptom:* Compile failure (`package jakarta.validation does not exist`) on `@Valid` and `@NotBlank`.
+   - *Fix:* Added `spring-boot-starter-validation` to `pom.xml`.
+
+4. **Cleaner Exception Payloads**
+   - Refactored `GlobalExceptionHandler` from nested `ResponseEntity>` to a Java `record ErrorResponse`, making the code cleaner and less error-prone.
+
+---
+
+## Entry 2: Phase 1 — Angular Frontend & GitHub Monorepo Push
+**Date:** 2026-11-28
+
+### What I Built
+- Initialized the Angular frontend with Standalone Components, `provideHttpClient()`, Signals (`RoleService`), and `ClaimService`.
+- Built the Navbar Role Switcher (`CLAIMANT`, `STAFF`, `MANAGER`) and three working portals wired to the Spring Boot API.
+
+### Issues Hit & Lessons Learned
+1. **Modern Angular File Naming & Default Template**
+   - *Symptom:* Hit `TS2307` import errors and kept seeing the default `"Hello, frontend"` page even when the URL routed to `/claimant`.
+   - *Root Cause:* Newer Angular CLI generates `app.ts` / `app.html` (without `.component`), so editing a separate `app.component.ts` had no effect.
+   - *Fix:* Updated `app.ts` directly and aligned component import paths in `app.routes.ts`.
+
+2. **Monorepo `.git` Trap**
+   - *Takeaway:* Angular CLI initializes its own `.git` folder inside `frontend/`. Removing `frontend/.git` before committing at the root prevents GitHub from treating `frontend/` as an empty submodule.
+
+3. **GitHub Email Privacy Rejection (`GH007`)**
+   - *Symptom:* `git push` was rejected with `GH007: Your push would publish a private email address`.
+   - *Takeaway:* GitHub blocks pushes when local Git commits use a private email while privacy protection is enabled. Solved by configuring GitHub's `noreply` email (or adjusting privacy settings) and amending the commit author.
+
+---
+
+## Entry 3: Phase 2 — State Machine & Optimistic Locking
+**Date:** 2026-11-29
+
+### What I Built
+- Added Flyway migration `V2__add_claim_version.sql` and `@Version` on the `Claim` entity to guard against concurrent officer pick-ups/updates (`409 Conflict`).
+- Replaced raw `String` statuses with a `ClaimStatus` enum defining explicit `allowedTransitions()`.
+- Enforced transition checks inside `ClaimService` so invalid lifecycle jumps (e.g., `SUBMITTED` → `APPROVED`) fail fast with `400 Bad Request`.
+
+### Key Takeaway
+- Enforcing state transitions and optimistic locking at the domain/service layer keeps workflow integrity guaranteed regardless of how the frontend or external API clients call the backend.
+
+---
+
+## Next Up
+- Update the Angular Staff Workbench to support the full state machine flow (`Pick Up` → `Start Review` → `Approve` / `Reject` → `Settle`).
+- Build dynamic `incidentDetails` inputs per Line of Business (Motor vs. Property).
+- Implement the RFI (`PENDING_INFO`) workflow and audit trail.
