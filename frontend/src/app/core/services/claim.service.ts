@@ -1,0 +1,39 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Observable } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { Claim, LineOfBusiness, Market } from '../models/claim.model';
+
+@Injectable({ providedIn: 'root' })
+export class ClaimService {
+  private http = inject(HttpClient);
+  private baseUrl = environment.apiBaseUrl;
+
+  getMarkets(): Observable<Market[]> {
+    return this.http.get<Market[]>(`${this.baseUrl}/reference/markets`);
+  }
+
+  getLobs(): Observable<LineOfBusiness[]> {
+    return this.http.get<LineOfBusiness[]>(`${this.baseUrl}/reference/lobs`);
+  }
+
+  getClaims(filters?: { marketCode?: string; status?: string; claimantId?: string }): Observable<Claim[]> {
+    let params = new HttpParams();
+    if (filters?.marketCode) params = params.set('marketCode', filters.marketCode);
+    if (filters?.status) params = params.set('status', filters.status);
+    if (filters?.claimantId) params = params.set('claimantId', filters.claimantId);
+    return this.http.get<Claim[]>(`${this.baseUrl}/claims`, { params });
+  }
+
+  createClaim(payload: Partial<Claim>): Observable<Claim> {
+    return this.http.post<Claim>(`${this.baseUrl}/claims`, payload);
+  }
+
+  assignClaim(id: string, officerId: string): Observable<Claim> {
+    return this.http.put<Claim>(`${this.baseUrl}/claims/${id}/assign`, { officerId });
+  }
+
+  updateClaim(id: string, payload: { status?: string; estimatedReserve?: number; settledAmount?: number }): Observable<Claim> {
+    return this.http.put<Claim>(`${this.baseUrl}/claims/${id}`, payload);
+  }
+}
