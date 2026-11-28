@@ -46,8 +46,13 @@ public class Claim {
     @Column(name = "incident_details", nullable = false, columnDefinition = "jsonb")
     private Map<String, Object> incidentDetails = new HashMap<>();
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 32)
-    private String status;
+    private ClaimStatus status;
+
+    @Version
+    @Column(nullable = false)
+    private Long version;  
 
     @Column(name = "assigned_officer_id", length = 64)
     private String assignedOfficerId;
@@ -56,7 +61,7 @@ public class Claim {
     private BigDecimal estimatedReserve = BigDecimal.ZERO;
 
     @Column(name = "settled_amount", nullable = false, precision = 14, scale = 2)
-    private BigDecimal settledAmount = BigDecimal.ZERO;
+    private BigDecimal settledAmount = BigDecimal.ZERO; 
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;

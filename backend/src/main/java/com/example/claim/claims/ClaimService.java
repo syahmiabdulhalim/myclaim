@@ -42,14 +42,15 @@ public class ClaimService {
         claim.setClaimantId(request.claimantId());
         claim.setDescription(request.description());
         claim.setIncidentDetails(request.incidentDetails() != null ? request.incidentDetails() : new HashMap<>());
-        claim.setStatus("SUBMITTED");
+        claim.setStatus(ClaimStatus.SUBMITTED);
 
         return claimRepository.save(claim);
     }
 
     @Transactional(readOnly = true)
     public List<Claim> getClaims(String marketCode, String status, String assignedOfficerId, String claimantId) {
-        return claimRepository.findFiltered(marketCode, status, assignedOfficerId, claimantId);
+        ClaimStatus parsedStatus = (status != null && !status.isBlank()) ? parseStatus(status) : null;
+        return claimRepository.findFiltered(marketCode, parsedStatus, assignedOfficerId, claimantId);
     }
 
     @Transactional(readOnly = true)
@@ -61,16 +62,21 @@ public class ClaimService {
     @Transactional
     public Claim assignClaim(UUID id, String officerId) {
         Claim claim = getClaimById(id);
+        validateTransition(claim.getStatus(), ClaimStatus.ASSIGNED);
+
         claim.setAssignedOfficerId(officerId);
-        claim.setStatus("ASSIGNED");
+        claim.setStatus(ClaimStatus.ASSIGNED);
         return claimRepository.save(claim);
     }
 
     @Transactional
     public Claim updateClaim(UUID id, UpdateClaimRequest request) {
         Claim claim = getClaimById(id);
+
         if (request.status() != null && !request.status().isBlank()) {
-            claim.setStatus(request.status().toUpperCase());
+            ClaimStatus targetStatus = parseStatus(request.status());
+            validateTransition(claim.getStatus(), targetStatus);
+            claim.setStatus(targetStatus);
         }
         if (request.estimatedReserve() != null) {
             claim.setEstimatedReserve(request.estimatedReserve());
@@ -79,5 +85,23 @@ public class ClaimService {
             claim.setSettledAmount(request.settledAmount());
         }
         return claimRepository.save(claim);
+    }
+
+    private ClaimStatus parseStatus(String status) {
+        try {
+            return ClaimStatus.valueOf(status.trim().toUpperCase());
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown claim status: " + status);
+        }
+    }
+
+    private void validateTransition(ClaimStatus current, ClaimStatus target) {
+        if (!current.canTransitionTo(target)) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Invalid status transition from " + current + " to " + target
+                    + ". Allowed: " + current.allowedTransitions()
+            );
+        }
     }
 }

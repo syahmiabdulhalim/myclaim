@@ -19,7 +19,7 @@ public interface ClaimRepository extends JpaRepository<Claim, UUID> {
     """)
     List<Claim> findFiltered(
         @Param("marketCode") String marketCode,
-        @Param("status") String status,
+        @Param("status") ClaimStatus status,
         @Param("assignedOfficerId") String assignedOfficerId,
         @Param("claimantId") String claimantId
     );
