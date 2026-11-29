@@ -107,3 +107,20 @@ A running log of architectural decisions, bugs hit, and lessons learned while bu
 - Muat naik dokumen bukti tuntutan & RFI.
 - Penukaran mata wang serantau APAC (Multi-Currency FX).
 - Penjejakan SLA & eskalasi tuntutan tertunggak.
+
+## 2026-11-29 — Phase 4 Complete: APAC Enterprise Features
+
+### Key Achievements
+- **Secure Document Management (4.1):** Implemented `claim_documents` storage and REST endpoints (`POST /claims/{id}/documents`, `GET /claims/{id}/documents`, `GET /documents/{docId}/download`). Added `FileValidator` to enforce a 5MB limit, PDF/JPG/PNG allowlists, MIME checks, and magic-byte inspection to block spoofed files. Wired upload/download panels with client-side validation into both the Staff Workbench and Claimant Portal.
+- **Multi-Currency FX Reporting (4.2):** Added `fx_rate_to_usd` to `markets` and updated `AnalyticsController` to normalize cross-market reserves and settlements into USD (`totalReserveUsd`, `totalSettledUsd`) for executive reporting.
+- **SLA & Escalation Tracking (4.3):** Added `sla_due_at` and `priority` (`LOW`, `NORMAL`, `HIGH`) via Flyway `V6__sla_tracking.sql`. Automated SLA calculation across claim lifecycle transitions, sorted queues by most urgent deadline first, and surfaced live `OVERDUE` / `Due in` badges plus an **Overdue SLA** Manager KPI card.
+- **Database-Backed Authentication (4.4):** Migrated demo accounts out of hardcoded memory into PostgreSQL (`V7__users_table.sql`) using `AppUser`, `UserSeeder`, and `BCryptPasswordEncoder` inside `SecurityConfig` and `AuthController`.
+
+### Issues Resolved
+- Fixed a Flyway `V5` migration failure (`column "currency_code" already exists`) by making `V5__documents_and_fx.sql` idempotent with `IF NOT EXISTS`.
+- Resolved Angular production build errors (`TS2551` / `TS2339`) caused by outdated `totalReserve`/`totalSettled` bindings and template blocks placed outside `@if` / `@for` scopes in `ManagerComponent` and `StaffComponent`.
+- Diagnosed local PostgreSQL connection timeouts (`08001`) by verifying Docker port publishing (`5432:5432`) and container health.
+
+### Next Steps
+- Add JUnit 5 unit tests for `FileValidator` (valid files, oversized payloads, and spoofed extensions) and SLA calculation logic.
+- Optional: Add a Manager-only User Directory view (`GET /api/v1/users`) and finalize `README.md` with architecture diagrams and Docker quick-start instructions.

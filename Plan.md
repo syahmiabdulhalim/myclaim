@@ -27,7 +27,7 @@ A modular monolith claims management system built with Spring Boot and Angular, 
 - [x] **Full-Stack Docker Compose:** `Dockerfile` (multi-stage) untuk Spring Boot backend dan Angular + Nginx frontend, disatukan dalam `docker-compose.yml` bersama PostgreSQL.
 
 ## Phase 4: APAC Enterprise Features
-- [ ] **4.1 Document & Evidence Upload:** File upload/download API (`MultipartFile`), `claim_documents` table, and attachment UI for Claimant, Staff, and Manager portals.
-- [ ] **4.2 Multi-Currency & FX Conversion:** Market-level currency codes (`MYR`, `SGD`, `THB`, `IDR`) with USD-normalized reserve/settlement reporting in Manager Analytics.
-- [ ] **4.3 SLA & Escalation Tracker:** Automated SLA due dates per claim status, overdue flagging, and priority sorting in the Staff queue.
-- [ ] **4.4 Database User Management:** Migrate hardcoded demo accounts to a PostgreSQL `users` table with `BCrypt` password hashing.
+- [x] **4.1 Document & Evidence Upload:** Flyway `V5__documents_and_fx.sql`, `MultipartFile` upload/download API (`ClaimDocumentController`), 4-layer backend `FileValidator` (size, extension, MIME, magic-byte signature verification), and collapsible attachment panels in both `StaffComponent` and `ClaimantComponent`.
+- [x] **4.2 Multi-Currency & FX Conversion:** Market-level currency codes (`MYR`, `SGD`, `THB`, `IDR`) with `fx_rate_to_usd` normalization in `AnalyticsController`, plus USD-normalized Reserve and Settled KPI cards in `ManagerComponent`.
+- [x] **4.3 SLA & Escalation Tracker:** Flyway `V6__sla_tracking.sql`, automated `sla_due_at` and `priority` calculation in `ClaimService`, urgency-first queue sorting, red/amber/emerald SLA badges in Staff & Manager tables, and an **Overdue SLA** KPI card.
+- [x] **4.4 Database User Management:** Flyway `V7__users_table.sql`, `AppUser` entity, `UserSeeder` with `BCryptPasswordEncoder`, and database-backed JWT authentication in `AuthController`.
