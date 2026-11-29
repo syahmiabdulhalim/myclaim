@@ -5,8 +5,8 @@ import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -19,19 +19,18 @@ public class RfiController {
     public record CreateRfiRequest(@NotBlank String requestedBy, @NotBlank String question) {}
     public record RespondRfiRequest(@NotBlank String response) {}
 
-    @GetMapping("/{claimId}/rfis")
-    public List<InformationRequest> getRfis(@PathVariable UUID claimId) {
-        return rfiService.getByClaimId(claimId);
-    }
-
-    @PostMapping("/{claimId}/rfis")
+       @PostMapping("/{claimId}/rfis")
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyRole('STAFF', 'MANAGER')")
     public InformationRequest createRfi(@PathVariable UUID claimId, @Valid @RequestBody CreateRfiRequest req) {
         return rfiService.createRfi(claimId, req.requestedBy(), req.question());
     }
 
     @PutMapping("/rfis/{rfiId}/respond")
+    @PreAuthorize("hasAnyRole('CLAIMANT', 'MANAGER')")
     public InformationRequest respondRfi(@PathVariable UUID rfiId, @Valid @RequestBody RespondRfiRequest req) {
         return rfiService.respondRfi(rfiId, req.response());
     }
+
+
 }

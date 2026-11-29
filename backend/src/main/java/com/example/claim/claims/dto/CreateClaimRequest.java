@@ -10,4 +10,9 @@ public record CreateClaimRequest(
     @NotBlank String claimantId,
     @NotBlank String description,
     Map<String, Object> incidentDetails
-) {}
+) {
+
+    public String createdBy() {
+        // TODO Auto-generated method stub
+        throw new UnsupportedOperationException("Unimplemented method 'createdBy'");
+    }}

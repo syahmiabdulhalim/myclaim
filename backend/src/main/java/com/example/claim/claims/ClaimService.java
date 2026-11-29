@@ -113,5 +113,14 @@ public class ClaimService {
             );
         }
     }
+
+    @Transactional(readOnly = true)
+    public List<Claim> getClaims(String marketCode, String claimantId, ClaimStatus status) {
+        return claimRepository.findAll().stream()
+            .filter(c -> marketCode == null || marketCode.isBlank() || marketCode.equalsIgnoreCase(c.getMarketCode()))
+            .filter(c -> claimantId == null || claimantId.isBlank() || claimantId.equals(c.getClaimantId()))
+            .filter(c -> status == null || status == c.getStatus())
+            .toList();
+    }
     
 }

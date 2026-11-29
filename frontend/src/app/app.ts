@@ -1,7 +1,6 @@
 import { Component, inject } from '@angular/core';
-import { Router, RouterOutlet } from '@angular/router';
-import { RoleService } from './core/services/role.service';
-import { UserRole } from './core/models/claim.model';
+import { RouterOutlet } from '@angular/router';
+import { AuthService } from './core/services/auth.service';
 
 @Component({
   selector: 'app-root',
@@ -10,24 +9,18 @@ import { UserRole } from './core/models/claim.model';
   template: `
     <nav class="bg-slate-900 text-white shadow-sm">
       <div class="max-w-6xl mx-auto px-6 py-3.5 flex items-center justify-between">
-        <div class="flex items-center gap-3">
-          <span class="font-bold text-lg tracking-tight">APAC Claims Platform</span>
-          <span class="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
-            {{ roleService.currentUserId() }}
-          </span>
-        </div>
-        <div class="flex items-center gap-2">
-          @for (r of roles; track r) {
-            <button
-              (click)="selectRole(r)"
-              [class]="roleService.currentRole() === r
-                ? 'bg-blue-600 text-white'
-                : 'bg-slate-800 text-slate-300 hover:bg-slate-700'"
-              class="px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer">
-              {{ r }}
+        <span class="font-bold text-lg tracking-tight">APAC Claims Platform</span>
+        @if (auth.isLoggedIn()) {
+          <div class="flex items-center gap-3">
+            <span class="text-xs px-2.5 py-1 rounded bg-slate-800 text-slate-200 border border-slate-700">
+              {{ auth.username() }} ({{ auth.role() }})
+            </span>
+            <button (click)="auth.logout()"
+              class="px-3 py-1.5 rounded-md text-xs font-semibold bg-red-600 hover:bg-red-700 cursor-pointer">
+              Logout
             </button>
-          }
-        </div>
+          </div>
+        }
       </div>
     </nav>
     <main class="max-w-6xl mx-auto px-6 py-8">
@@ -36,12 +29,5 @@ import { UserRole } from './core/models/claim.model';
   `
 })
 export class App {
-  roleService = inject(RoleService);
-  private router = inject(Router);
-  roles: UserRole[] = ['CLAIMANT', 'STAFF', 'MANAGER'];
-
-  selectRole(role: UserRole) {
-    this.roleService.switchRole(role);
-    this.router.navigate([role.toLowerCase()]);
-  }
+  auth = inject(AuthService);
 }

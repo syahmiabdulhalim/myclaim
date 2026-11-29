@@ -2,7 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ClaimService } from '../../core/services/claim.service';
-import { Claim, ClaimAuditLog, Market } from '../../core/models/claim.model';
+import { AnalyticsSummary, Claim, ClaimAuditLog, Market } from '../../core/models/claim.model';
 
 @Component({
   selector: 'app-manager',
@@ -23,7 +23,26 @@ import { Claim, ClaimAuditLog, Market } from '../../core/models/claim.model';
           </select>
         </div>
       </div>
-
+@if (summary(); as s) {
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+    <div class="bg-white border border-slate-200 rounded-lg p-4 shadow-sm">
+      <p class="text-xs font-semibold text-slate-500 uppercase">Total Claims</p>
+      <p class="text-2xl font-bold text-slate-900 mt-1">{{ s.totalClaims }}</p>
+    </div>
+    <div class="bg-white border border-slate-200 rounded-lg p-4 shadow-sm">
+      <p class="text-xs font-semibold text-slate-500 uppercase">Open / In Progress</p>
+      <p class="text-2xl font-bold text-blue-600 mt-1">{{ s.openClaims }}</p>
+    </div>
+    <div class="bg-white border border-slate-200 rounded-lg p-4 shadow-sm">
+      <p class="text-xs font-semibold text-slate-500 uppercase">Total Reserve</p>
+      <p class="text-2xl font-bold text-amber-600 mt-1">{{ s.totalReserve | number:'1.2-2' }}</p>
+    </div>
+    <div class="bg-white border border-slate-200 rounded-lg p-4 shadow-sm">
+      <p class="text-xs font-semibold text-slate-500 uppercase">Total Settled</p>
+      <p class="text-2xl font-bold text-emerald-600 mt-1">{{ s.totalSettled | number:'1.2-2' }}</p>
+    </div>
+  </div>
+}
       <div class="overflow-x-auto bg-white border border-slate-200 rounded-lg shadow-sm">
         <table class="w-full text-left text-sm">
           <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-xs">
@@ -104,8 +123,10 @@ export class ManagerComponent implements OnInit {
   auditLogs = signal<ClaimAuditLog[]>([]);
   selectedClaimNumber = signal<string>('');
   selectedMarket = '';
+  summary = signal<AnalyticsSummary | null>(null);
 
   ngOnInit() {
+    this.claimService.getAnalyticsSummary().subscribe(data => this.summary.set(data));
     this.claimService.getMarkets().subscribe(data => this.markets.set(data));
     this.loadClaims();
   }

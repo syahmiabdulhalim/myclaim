@@ -50,3 +50,13 @@ export interface ClaimAuditLog {
   notes?: string;
   createdAt: string;
 }
+
+export interface AnalyticsSummary {
+  totalClaims: number;
+  openClaims: number;
+  settledClaims: number;
+  totalReserve: number;
+  totalSettled: number;
+  claimsByStatus: Record<string, number>;
+  claimsByMarket: Record<string, number>;
+}

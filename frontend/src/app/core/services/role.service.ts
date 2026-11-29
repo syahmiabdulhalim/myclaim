@@ -1,18 +1,10 @@
-import { Injectable, signal } from '@angular/core';
-import { UserRole } from '../models/claim.model';
+import { Injectable, inject, computed } from '@angular/core';
+import { AuthService } from './auth.service';
 
 @Injectable({ providedIn: 'root' })
 export class RoleService {
-  currentRole = signal<UserRole>('CLAIMANT');
-  currentUserId = signal<string>('claimant-01');
+  private auth = inject(AuthService);
 
-  switchRole(role: UserRole) {
-    this.currentRole.set(role);
-    const defaultIds: Record<UserRole, string> = {
-      CLAIMANT: 'claimant-01',
-      STAFF: 'officer-my-01',
-      MANAGER: 'manager-apac-01'
-    };
-    this.currentUserId.set(defaultIds[role]);
-  }
+  currentRole = computed(() => this.auth.role() ?? 'CLAIMANT');
+  currentUserId = computed(() => this.auth.username() || 'claimant-01');
 }
