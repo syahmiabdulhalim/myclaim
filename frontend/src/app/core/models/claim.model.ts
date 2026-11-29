@@ -81,3 +81,18 @@ export interface AnalyticsSummary {
   claimsByMarket: Record<string, number>;
 }
 
+export interface UserSummary {
+  id: string;
+  username: string;
+  role: 'CLAIMANT' | 'STAFF' | 'MANAGER';
+  fullName: string;
+  enabled: boolean;
+  createdAt: string;
+}
+
+export interface CreateUserRequest {
+  username: string;
+  password: string;
+  role: 'CLAIMANT' | 'STAFF' | 'MANAGER';
+  fullName: string;
+}

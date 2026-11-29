@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { AnalyticsSummary, Claim, ClaimAuditLog, ClaimDocument, InformationRequest, LineOfBusiness, Market } from '../models/claim.model';
+import { AnalyticsSummary, Claim, ClaimAuditLog, ClaimDocument, CreateUserRequest, InformationRequest, LineOfBusiness, Market, UserSummary } from '../models/claim.model';
 @Injectable({ providedIn: 'root' })
 export class ClaimService {
   private http = inject(HttpClient);
@@ -64,5 +64,14 @@ export class ClaimService {
 
   downloadDocument(docId: string): Observable<Blob> {
     return this.http.get(`${this.baseUrl}/documents/${docId}/download`, { responseType: 'blob' });
+  }
+  getUsers(): Observable<UserSummary[]> {
+    return this.http.get<UserSummary[]>(`${this.baseUrl}/users`);
+  }
+  createUser(payload: CreateUserRequest): Observable<UserSummary> {
+    return this.http.post<UserSummary>(`${this.baseUrl}/users`, payload);
+  }
+  toggleUserEnabled(id: string): Observable<UserSummary> {
+    return this.http.patch<UserSummary>(`${this.baseUrl}/users/${id}/toggle-enabled`, {});
   }
 }

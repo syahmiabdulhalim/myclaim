@@ -126,7 +126,7 @@ public class ClaimService {
         }
     }
 
-    private Instant calculateSlaDueAt(ClaimStatus status, String priority) {
+    Instant calculateSlaDueAt(ClaimStatus status, String priority) {
         if (status == ClaimStatus.SETTLED || status == ClaimStatus.REJECTED) {
             return null;
         }
