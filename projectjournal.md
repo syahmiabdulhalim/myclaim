@@ -88,3 +88,22 @@ A running log of architectural decisions, bugs hit, and lessons learned while bu
    - *Fix:* Typed `incidentDetails` as `any` (or an explicit interface) for clean template binding, and ensured `Claim` & `InformationRequest` exports remained intact in `claim.model.ts`.
 2. **Silent `400 Bad Request` on Form Submit**
    - *Takeaway:* Always wire an `error` callback in Angular `.subscribe({ next, error })` and inspect `HttpErrorResponse.error.details` in DevTools Network to immediately spot which `@Valid` constraint failed on the backend.
+
+   ## 2026-11-29 — Phase 3 Complete: Security, Analytics, Testing & Dockerization
+
+### Pencapaian Utama
+- **Keselamatan & RBAC:** Mengaktifkan Spring Security dengan pengesahan JWT (`Bearer` token) dan kawalan akses berasaskan peranan (`CLAIMANT`, `STAFF`, `MANAGER`). Di frontend Angular, `authInterceptor` dan `roleGuard` memastikan setiap portal hanya boleh diakses oleh peranan yang sah.
+- **Analitik Pengurusan:** Membina `AnalyticsController` (`GET /api/v1/analytics/summary`) khusus untuk peranan `MANAGER` dan mengintegrasikan 4 kad KPI terus ke dalam `ManagerComponent`.
+- **Ujian Automatik:** Menambah `ClaimStatusTest` untuk mengesahkan peraturan State Machine dan `ClaimOptimisticLockTest` untuk mengesahkan perlindungan konkurensi `@Version`.
+- **Pakej Deployment:** Menyediakan multi-stage `Dockerfile` untuk backend (Temurin 21) dan frontend (Node 22 + Nginx dengan sokongan SPA routing) serta menguji keseluruhan stack melalui `docker compose up --build -d`.
+
+### Isu Diselesaikan
+- Menaik taraf versi Node.js ke v22 melalui `nvm` untuk memenuhi keperluan Angular CLI.
+- Menyelesaikan ralat CORS (`403 Forbidden`) dengan menambah bean `CorsConfigurationSource` dalam `SecurityConfig`.
+- Memulihkan endpoint `@GetMapping` dalam `ClaimController` dan melengkapkan logik tapisan dalam `ClaimService.getClaims()`.
+- Memindahkan fail ujian JUnit daripada `src/main/java` ke `src/test/java` supaya skop kebergantungan `test` berfungsi dengan betul.
+
+### Langkah Seterusnya (Phase 4 — Cadangan)
+- Muat naik dokumen bukti tuntutan & RFI.
+- Penukaran mata wang serantau APAC (Multi-Currency FX).
+- Penjejakan SLA & eskalasi tuntutan tertunggak.

@@ -18,9 +18,10 @@ A modular monolith claims management system built with Spring Boot and Angular, 
 - [x] Request for Information (RFI) workflow & Audit Trail history (`V3` & `V4`)
 - [x] Dynamic incident forms per Line of Business & Tailwind CSS UI polish
 
-## Phase 3: Security, Analytics & Production Readiness (Planned)
-- [ ] Spring Security & JWT authentication with role-based access control (`@PreAuthorize`)
-- [ ] Angular `AuthInterceptor` and route guards replacing the mock Role Switcher
-- [ ] Manager analytics summary endpoint & KPI dashboard cards
-- [ ] Automated unit and integration tests (State Machine & Optimistic Locking)
-- [ ] Full-stack Docker Compose setup (`backend` + `frontend` + `postgres`)
+## Phase 3: Security, Analytics & Production Packaging
+- [x] **Backend Security (JWT & RBAC):** Spring Security filter chain, `JwtAuthFilter`, `AuthController`, dan `@PreAuthorize` bagi peranan `CLAIMANT`, `STAFF`, dan `MANAGER`.
+- [x] **CORS & API Stabilization:** Konfigurasi `CorsConfigurationSource` untuk `http://localhost:4200` serta lengkapkan endpoint `GET /api/v1/claims` dengan tapisan `marketCode`, `claimantId`, dan `status`.
+- [x] **Frontend Auth & Route Guards:** Skrin `/login`, `AuthService`, `authInterceptor` (JWT Bearer token), dan `roleGuard` untuk melindungi laluan `/claimant`, `/staff`, dan `/manager`.
+- [x] **Manager Analytics & KPI Dashboard:** Endpoint `GET /api/v1/analytics/summary` dan paparan 4 kad KPI (*Total Claims*, *Open / In Progress*, *Total Reserve*, *Total Settled*) pada `ManagerComponent`.
+- [x] **Automated Testing (JUnit 5):** Unit test untuk transisi State Machine (`ClaimStatusTest`) dan integration test untuk `@Version` Optimistic Locking (`ClaimOptimisticLockTest`).
+- [x] **Full-Stack Docker Compose:** `Dockerfile` (multi-stage) untuk Spring Boot backend dan Angular + Nginx frontend, disatukan dalam `docker-compose.yml` bersama PostgreSQL.
