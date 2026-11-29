@@ -1,6 +1,6 @@
 # APAC Claims Platform
 
-[![APAC Claims Platform CI](https://github.com/<your-username>/<your-repo-name>/actions/workflows/ci.yml/badge.svg)](https://github.com/<your-username>/<your-repo-name>/actions/workflows/ci.yml)
+[![APAC Claims Platform CI](https://github.com/syahmiabdulhalim/myclaim/actions/workflows/ci.yml/badge.svg)](https://github.com/syahmiabdulhalim/myclaim/actions/workflows/ci.yml)
 
 A full-stack enterprise insurance claims management platform built for multi-market Asia-Pacific operations (`MY`, `SG`, `TH`, `ID`) across **Motor** and **Property** lines of business. Engineered with **Spring Boot 3 / Java 21**, **Angular 17+ (standalone)**, **PostgreSQL 16**, **Docker Compose**, and **GitHub Actions CI**.
 
@@ -58,6 +58,6 @@ Seeded automatically on startup for local testing (default password: `password12
 
 1. **Clone and start all services:**
    ```bash
-   git clone [https://github.com/](https://github.com/)<your-username>/<your-repo-name>.git
+   git clone [https://github.com/](https://github.com/)syahmiabdulhalim/myclaim.git
    cd <your-repo-name>
    docker compose up --build -d
