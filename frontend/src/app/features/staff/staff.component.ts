@@ -1,13 +1,13 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { ClaimService } from '../../core/services/claim.service';
 import { RoleService } from '../../core/services/role.service';
-import { Claim, ClaimAuditLog } from '../../core/models/claim.model';
+import { Claim, ClaimAuditLog, ClaimDocument } from '../../core/models/claim.model';
 
 @Component({
   selector: 'app-staff',
   standalone: true,
-  imports: [DatePipe],
+  imports: [DatePipe, DecimalPipe],
   template: `
     <div class="space-y-6">
       <div class="flex items-center justify-between">
@@ -32,6 +32,7 @@ import { Claim, ClaimAuditLog } from '../../core/models/claim.model';
               <th class="px-4 py-3">Market</th>
               <th class="px-4 py-3">LOB</th>
               <th class="px-4 py-3">Status</th>
+              <th class="px-4 py-3">SLA / Priority</th>
               <th class="px-4 py-3">Officer</th>
               <th class="px-4 py-3">Actions</th>
             </tr>
@@ -46,6 +47,16 @@ import { Claim, ClaimAuditLog } from '../../core/models/claim.model';
                   <span [class]="badgeClass(c.status)" class="px-2.5 py-0.5 rounded-full text-xs font-semibold">
                     {{ c.status }}
                   </span>
+                </td>
+                <td class="px-4 py-3">
+                  <div class="flex flex-col gap-1 items-start">
+                    <span [class]="slaBadge(c).css" class="px-2 py-0.5 rounded-full text-xs">
+                      {{ slaBadge(c).label }}
+                    </span>
+                    <span [class]="priorityClass(c.priority)" class="px-2 py-0.5 rounded text-[10px] uppercase font-semibold">
+                      {{ c.priority || 'NORMAL' }}
+                    </span>
+                  </div>
                 </td>
                 <td class="px-4 py-3 text-slate-600">{{ c.assignedOfficerId || '-' }}</td>
                 <td class="px-4 py-3 flex flex-wrap gap-1.5">
@@ -64,6 +75,9 @@ import { Claim, ClaimAuditLog } from '../../core/models/claim.model';
                   @if (c.status === 'APPROVED') {
                     <button (click)="transition(c.id, 'SETTLED')" class="px-2.5 py-1 bg-slate-800 text-white rounded text-xs hover:bg-slate-900 cursor-pointer">Settle</button>
                   }
+                  <button (click)="viewDocuments(c)" class="px-2.5 py-1 bg-sky-50 text-sky-700 border border-sky-200 rounded text-xs hover:bg-sky-100 cursor-pointer">
+                    Docs
+                  </button>
                   <button (click)="viewHistory(c)" class="px-2.5 py-1 bg-slate-100 text-slate-700 border border-slate-300 rounded text-xs hover:bg-slate-200 cursor-pointer">
                     History
                   </button>
@@ -73,6 +87,44 @@ import { Claim, ClaimAuditLog } from '../../core/models/claim.model';
           </tbody>
         </table>
       </div>
+
+      @if (selectedDocClaim(); as docClaim) {
+        <div class="bg-white border border-slate-200 rounded-lg p-5 shadow-sm space-y-4">
+          <div class="flex justify-between items-center">
+            <h3 class="font-semibold text-slate-900">Documents & Evidence — {{ docClaim.claimNumber }}</h3>
+            <button (click)="selectedDocClaim.set(null)" class="text-xs text-slate-500 hover:text-slate-800 cursor-pointer">Close</button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3 p-3 bg-slate-50 rounded-lg border border-dashed border-slate-300">
+            <input type="file" accept=".pdf,.jpg,.jpeg,.png" (change)="onFileSelected($event, docClaim.id)"
+              class="text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700 cursor-pointer" />
+            <span class="text-xs text-slate-500">Allowed: PDF, JPG, PNG (max 5MB)</span>
+          </div>
+
+          @if (uploadError()) {
+            <p class="text-xs text-red-600 font-medium">{{ uploadError() }}</p>
+          }
+
+          <div class="space-y-2 text-sm">
+            @for (doc of documents(); track doc.id) {
+              <div class="p-3 bg-slate-50 rounded border border-slate-100 flex justify-between items-center gap-4">
+                <div>
+                  <p class="font-medium text-slate-800">{{ doc.fileName }}</p>
+                  <p class="text-xs text-slate-500">
+                    {{ (doc.fileSize / 1024) | number:'1.0-1' }} KB • Uploaded by {{ doc.uploadedBy }} • {{ doc.uploadedAt | date:'short' }}
+                  </p>
+                </div>
+                <button (click)="downloadFile(doc)"
+                  class="px-3 py-1 bg-white text-slate-700 border border-slate-300 rounded text-xs font-medium hover:bg-slate-100 cursor-pointer">
+                  Download
+                </button>
+              </div>
+            } @empty {
+              <p class="text-slate-500 text-sm">No documents uploaded for this claim yet.</p>
+            }
+          </div>
+        </div>
+      }
 
       @if (selectedClaimNumber()) {
         <div class="bg-white border border-slate-200 rounded-lg p-5 shadow-sm">
@@ -111,7 +163,10 @@ export class StaffComponent implements OnInit {
   claims = signal<Claim[]>([]);
   auditLogs = signal<ClaimAuditLog[]>([]);
   selectedClaimNumber = signal<string>('');
+  selectedDocClaim = signal<Claim | null>(null);
+  documents = signal<ClaimDocument[]>([]);
   errorMessage = signal<string>('');
+  uploadError = signal<string>('');
 
   ngOnInit() { this.loadClaims(); }
 
@@ -122,6 +177,58 @@ export class StaffComponent implements OnInit {
   viewHistory(claim: Claim) {
     this.selectedClaimNumber.set(claim.claimNumber);
     this.claimService.getAuditLogs(claim.id).subscribe(data => this.auditLogs.set(data));
+  }
+
+  viewDocuments(claim: Claim) {
+    this.uploadError.set('');
+    this.selectedDocClaim.set(claim);
+    this.loadDocuments(claim.id);
+  }
+
+  loadDocuments(claimId: string) {
+    this.claimService.getDocuments(claimId).subscribe(docs => this.documents.set(docs));
+  }
+
+  onFileSelected(event: Event, claimId: string) {
+    this.uploadError.set('');
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    const allowedTypes = ['application/pdf', 'image/jpeg', 'image/png'];
+    if (!allowedTypes.includes(file.type)) {
+      this.uploadError.set('Only PDF, JPG, and PNG files are allowed.');
+      input.value = '';
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      this.uploadError.set('File must be smaller than 5MB.');
+      input.value = '';
+      return;
+    }
+
+    this.claimService.uploadDocument(claimId, file).subscribe({
+      next: () => {
+        this.loadDocuments(claimId);
+        input.value = '';
+      },
+      error: (err) => {
+        this.uploadError.set(err?.error?.message || 'Upload failed. Please try a valid PDF, JPG, or PNG.');
+        input.value = '';
+      }
+    });
+  }
+
+  downloadFile(doc: ClaimDocument) {
+    this.claimService.downloadDocument(doc.id).subscribe(blob => {
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = doc.fileName;
+      a.click();
+      window.URL.revokeObjectURL(url);
+    });
   }
 
   badgeClass(status: string): string {
@@ -174,5 +281,25 @@ export class StaffComponent implements OnInit {
   private handleError(err: any) {
     this.errorMessage.set(err?.error?.message || 'Action failed. Please refresh and try again.');
     this.loadClaims();
+  }
+
+  slaBadge(claim: Claim): { label: string; css: string } {
+    if (!claim.slaDueAt || claim.status === 'SETTLED' || claim.status === 'REJECTED') {
+      return { label: 'Closed', css: 'bg-slate-100 text-slate-500' };
+    }
+    const diffHours = (new Date(claim.slaDueAt).getTime() - Date.now()) / 36e5;
+    if (diffHours < 0) {
+      return { label: `OVERDUE (${Math.abs(Math.floor(diffHours))}h)`, css: 'bg-red-100 text-red-700 font-bold' };
+    }
+    if (diffHours <= 24) {
+      return { label: `Due in ${Math.ceil(diffHours)}h`, css: 'bg-amber-100 text-amber-800 font-semibold' };
+    }
+    return { label: `${Math.ceil(diffHours / 24)}d left`, css: 'bg-emerald-100 text-emerald-700' };
+  }
+
+  priorityClass(priority?: string): string {
+    if (priority === 'HIGH') return 'bg-red-600 text-white';
+    if (priority === 'LOW') return 'bg-slate-200 text-slate-700';
+    return 'bg-blue-100 text-blue-800';
   }
 }

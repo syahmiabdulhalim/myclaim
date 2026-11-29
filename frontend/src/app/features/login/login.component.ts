@@ -33,7 +33,7 @@ import { AuthService } from '../../core/services/auth.service';
         <p class="text-xs font-semibold text-slate-500 uppercase">Quick Fill Demo Accounts</p>
         <div class="flex gap-2">
           <button type="button" (click)="fill('claimant-01')" class="flex-1 py-1.5 text-xs bg-slate-100 hover:bg-slate-200 rounded cursor-pointer">Claimant</button>
-          <button type="button" (click)="fill('officer-my-01')" class="flex-1 py-1.5 text-xs bg-slate-100 hover:bg-slate-200 rounded cursor-pointer">Staff</button>
+          <button type="button" (click)="fill('staff-01')" class="flex-1 py-1.5 text-xs bg-slate-100 hover:bg-slate-200 rounded cursor-pointer">Staff</button>
           <button type="button" (click)="fill('manager-01')" class="flex-1 py-1.5 text-xs bg-slate-100 hover:bg-slate-200 rounded cursor-pointer">Manager</button>
         </div>
       </div>

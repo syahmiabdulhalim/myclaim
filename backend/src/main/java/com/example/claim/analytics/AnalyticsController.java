@@ -3,6 +3,9 @@ package com.example.claim.analytics;
 import com.example.claim.claims.Claim;
 import com.example.claim.claims.ClaimRepository;
 import com.example.claim.claims.ClaimStatus;
+import com.example.claim.reference.Market;
+import com.example.claim.reference.MarketRepository;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -10,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -20,13 +24,15 @@ import java.util.stream.Collectors;
 public class AnalyticsController {
 
     private final ClaimRepository claimRepository;
+    private final MarketRepository marketRepository;
 
     public record AnalyticsSummary(
         long totalClaims,
         long openClaims,
         long settledClaims,
-        BigDecimal totalReserve,
-        BigDecimal totalSettled,
+        long overdueClaims,
+        BigDecimal totalReserveUsd,
+        BigDecimal totalSettledUsd,
         Map<String, Long> claimsByStatus,
         Map<String, Long> claimsByMarket
     ) {}
@@ -35,6 +41,8 @@ public class AnalyticsController {
     @PreAuthorize("hasRole('MANAGER')")
     public AnalyticsSummary getSummary() {
         List<Claim> all = claimRepository.findAll();
+        Map<String, BigDecimal> fxMap = marketRepository.findAll().stream()
+            .collect(Collectors.toMap(Market::getCode, Market::getFxRateToUsd));
 
         long open = all.stream()
             .filter(c -> c.getStatus() != ClaimStatus.SETTLED && c.getStatus() != ClaimStatus.REJECTED)
@@ -44,15 +52,17 @@ public class AnalyticsController {
             .filter(c -> c.getStatus() == ClaimStatus.SETTLED)
             .count();
 
-        BigDecimal totalReserve = all.stream()
-            .map(Claim::getEstimatedReserve)
-            .filter(v -> v != null)
-            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal totalReserveUsd = all.stream()
+            .filter(c -> c.getEstimatedReserve() != null)
+            .map(c -> c.getEstimatedReserve().multiply(fxMap.getOrDefault(c.getMarketCode(), BigDecimal.ONE)))
+            .reduce(BigDecimal.ZERO, BigDecimal::add)
+            .setScale(2, java.math.RoundingMode.HALF_UP);
 
-        BigDecimal totalSettled = all.stream()
-            .map(Claim::getSettledAmount)
-            .filter(v -> v != null)
-            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal totalSettledUsd = all.stream()
+            .filter(c -> c.getSettledAmount() != null)
+            .map(c -> c.getSettledAmount().multiply(fxMap.getOrDefault(c.getMarketCode(), BigDecimal.ONE)))
+            .reduce(BigDecimal.ZERO, BigDecimal::add)
+            .setScale(2, java.math.RoundingMode.HALF_UP);
 
         Map<String, Long> byStatus = all.stream()
             .collect(Collectors.groupingBy(c -> c.getStatus().name(), Collectors.counting()));
@@ -60,8 +70,16 @@ public class AnalyticsController {
         Map<String, Long> byMarket = all.stream()
             .collect(Collectors.groupingBy(Claim::getMarketCode, Collectors.counting()));
 
+        Instant now = Instant.now();
+        long overdue = all.stream()
+            .filter(c -> c.getStatus() != ClaimStatus.SETTLED && c.getStatus() != ClaimStatus.REJECTED)
+            .filter(c -> c.getSlaDueAt() != null && c.getSlaDueAt().isBefore(now))
+            .count();
+
         return new AnalyticsSummary(
-            all.size(), open, settled, totalReserve, totalSettled, byStatus, byMarket
+            all.size(), open, settled, overdue, totalReserveUsd, totalSettledUsd, byStatus, byMarket
         );
     }
+
+    
 }

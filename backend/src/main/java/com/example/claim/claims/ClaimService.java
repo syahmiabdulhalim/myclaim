@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
@@ -62,6 +63,17 @@ public class ClaimService {
     public Claim getClaimById(UUID id) {
         return claimRepository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Claim not found: " + id));
+    }@Transactional(readOnly = true)
+    public List<Claim> getClaims(String marketCode, String claimantId, ClaimStatus status) {
+        return claimRepository.findAll().stream()
+            .filter(c -> marketCode == null || marketCode.isBlank() || marketCode.equalsIgnoreCase(c.getMarketCode()))
+            .filter(c -> claimantId == null || claimantId.isBlank() || claimantId.equals(c.getClaimantId()))
+            .filter(c -> status == null || status == c.getStatus())
+            .sorted(java.util.Comparator.comparing(
+                Claim::getSlaDueAt,
+                java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())
+            ))
+            .toList();
     }
 
     @Transactional
@@ -114,13 +126,22 @@ public class ClaimService {
         }
     }
 
-    @Transactional(readOnly = true)
-    public List<Claim> getClaims(String marketCode, String claimantId, ClaimStatus status) {
-        return claimRepository.findAll().stream()
-            .filter(c -> marketCode == null || marketCode.isBlank() || marketCode.equalsIgnoreCase(c.getMarketCode()))
-            .filter(c -> claimantId == null || claimantId.isBlank() || claimantId.equals(c.getClaimantId()))
-            .filter(c -> status == null || status == c.getStatus())
-            .toList();
+    private Instant calculateSlaDueAt(ClaimStatus status, String priority) {
+        if (status == ClaimStatus.SETTLED || status == ClaimStatus.REJECTED) {
+            return null;
+        }
+        long baseHours = switch (status) {
+            case SUBMITTED -> 24;
+            case ASSIGNED -> 48;
+            case IN_REVIEW -> 72;
+            case PENDING_INFO -> 120;
+            case APPROVED -> 48;
+            default -> 72;
+        };
+        if ("HIGH".equalsIgnoreCase(priority)) {
+            baseHours = Math.max(12, baseHours / 2);
+        }
+        return Instant.now().plus(baseHours, java.time.temporal.ChronoUnit.HOURS);
     }
     
 }

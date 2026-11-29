@@ -25,3 +25,9 @@ A modular monolith claims management system built with Spring Boot and Angular, 
 - [x] **Manager Analytics & KPI Dashboard:** Endpoint `GET /api/v1/analytics/summary` dan paparan 4 kad KPI (*Total Claims*, *Open / In Progress*, *Total Reserve*, *Total Settled*) pada `ManagerComponent`.
 - [x] **Automated Testing (JUnit 5):** Unit test untuk transisi State Machine (`ClaimStatusTest`) dan integration test untuk `@Version` Optimistic Locking (`ClaimOptimisticLockTest`).
 - [x] **Full-Stack Docker Compose:** `Dockerfile` (multi-stage) untuk Spring Boot backend dan Angular + Nginx frontend, disatukan dalam `docker-compose.yml` bersama PostgreSQL.
+
+## Phase 4: APAC Enterprise Features
+- [ ] **4.1 Document & Evidence Upload:** File upload/download API (`MultipartFile`), `claim_documents` table, and attachment UI for Claimant, Staff, and Manager portals.
+- [ ] **4.2 Multi-Currency & FX Conversion:** Market-level currency codes (`MYR`, `SGD`, `THB`, `IDR`) with USD-normalized reserve/settlement reporting in Manager Analytics.
+- [ ] **4.3 SLA & Escalation Tracker:** Automated SLA due dates per claim status, overdue flagging, and priority sorting in the Staff queue.
+- [ ] **4.4 Database User Management:** Migrate hardcoded demo accounts to a PostgreSQL `users` table with `BCrypt` password hashing.

@@ -1,0 +1,88 @@
+package com.example.claim.documents;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/v1")
+@RequiredArgsConstructor
+public class ClaimDocumentController {
+
+    private final ClaimDocumentRepository documentRepository;
+    private final FileValidator fileValidator;
+
+    @Value("${app.upload.dir:uploads}")
+    private String uploadDir;
+
+    @PostMapping("/claims/{claimId}/documents")
+    @PreAuthorize("hasAnyRole('CLAIMANT', 'STAFF', 'MANAGER')")
+    public ClaimDocument upload(
+            @PathVariable UUID claimId,
+            @RequestParam("file") MultipartFile file,
+            Authentication auth) throws IOException {
+
+        String safeExt = fileValidator.validateAndGetExtension(file);
+
+        Path dirPath = Paths.get(uploadDir, claimId.toString()).toAbsolutePath().normalize();
+        Files.createDirectories(dirPath);
+
+        String storedName = UUID.randomUUID() + "." + safeExt;
+        Path targetPath = dirPath.resolve(storedName).normalize();
+        if (!targetPath.startsWith(dirPath)) {
+            throw new IllegalArgumentException("Invalid storage path.");
+        }
+
+        Files.copy(file.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
+
+        String displayName = Path.of(file.getOriginalFilename()).getFileName().toString()
+                .replaceAll("[^a-zA-Z0-9._-]", "_");
+
+        ClaimDocument doc = new ClaimDocument();
+        doc.setClaimId(claimId);
+        doc.setFileName(displayName);
+        doc.setContentType(file.getContentType());
+        doc.setFileSize(file.getSize());
+        doc.setStoragePath(targetPath.toString());
+        doc.setUploadedBy(auth.getName());
+
+        return documentRepository.save(doc);
+    }
+
+    @GetMapping("/claims/{claimId}/documents")
+    @PreAuthorize("hasAnyRole('CLAIMANT', 'STAFF', 'MANAGER')")
+    public List<ClaimDocument> list(@PathVariable UUID claimId) {
+        return documentRepository.findByClaimIdOrderByUploadedAtDesc(claimId);
+    }
+
+    @GetMapping("/documents/{docId}/download")
+    @PreAuthorize("hasAnyRole('CLAIMANT', 'STAFF', 'MANAGER')")
+    public ResponseEntity<Resource> download(@PathVariable UUID docId) throws IOException {
+        ClaimDocument doc = documentRepository.findById(docId)
+                .orElseThrow(() -> new IllegalArgumentException("Document not found"));
+
+        Path path = Paths.get(doc.getStoragePath());
+        Resource resource = new UrlResource(path.toUri());
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(doc.getContentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + doc.getFileName() + "\"")
+                .body(resource);
+    }
+}

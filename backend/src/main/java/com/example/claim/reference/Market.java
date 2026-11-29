@@ -24,7 +24,7 @@ public class Market {
     @Column(nullable = false, length = 64)
     private String name;
 
-    @Column(name = "currency_code", nullable = false, length = 3)
+    @Column(name = "currency_code", nullable = false)
     private String currencyCode;
 
     @Column(name = "fx_rate_to_usd", nullable = false, precision = 12, scale = 6)
@@ -35,4 +35,6 @@ public class Market {
 
     @Column(nullable = false)
     private boolean active = true;
+
+    
 }

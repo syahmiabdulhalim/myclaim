@@ -27,6 +27,8 @@ export interface Claim {
   version?: number;
   createdAt: string;
   updatedAt: string;
+  slaDueAt?: string | null;
+  priority?: 'LOW' | 'NORMAL' | 'HIGH';
 }
 
 export interface InformationRequest {
@@ -51,12 +53,31 @@ export interface ClaimAuditLog {
   createdAt: string;
 }
 
+export interface Market {
+  code: string;
+  name: string;
+  currencyCode: string;
+  fxRateToUsd: number;
+}
+
+export interface ClaimDocument {
+  id: string;
+  claimId: string;
+  fileName: string;
+  contentType: string;
+  fileSize: number;
+  uploadedBy: string;
+  uploadedAt: string;
+}
+
 export interface AnalyticsSummary {
   totalClaims: number;
   openClaims: number;
   settledClaims: number;
-  totalReserve: number;
-  totalSettled: number;
+  overdueClaims: number;
+  totalReserveUsd: number;
+  totalSettledUsd: number;
   claimsByStatus: Record<string, number>;
   claimsByMarket: Record<string, number>;
 }
+

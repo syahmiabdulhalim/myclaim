@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { AnalyticsSummary, Claim, ClaimAuditLog, InformationRequest, LineOfBusiness, Market } from '../models/claim.model';
+import { AnalyticsSummary, Claim, ClaimAuditLog, ClaimDocument, InformationRequest, LineOfBusiness, Market } from '../models/claim.model';
 @Injectable({ providedIn: 'root' })
 export class ClaimService {
   private http = inject(HttpClient);
@@ -51,5 +51,18 @@ export class ClaimService {
   }
   getAnalyticsSummary(): Observable<AnalyticsSummary> {
     return this.http.get<AnalyticsSummary>(`${this.baseUrl}/analytics/summary`);
+  }
+  uploadDocument(claimId: string, file: File): Observable<ClaimDocument> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<ClaimDocument>(`${this.baseUrl}/claims/${claimId}/documents`, formData);
+  }
+
+  getDocuments(claimId: string): Observable<ClaimDocument[]> {
+    return this.http.get<ClaimDocument[]>(`${this.baseUrl}/claims/${claimId}/documents`);
+  }
+
+  downloadDocument(docId: string): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/documents/${docId}/download`, { responseType: 'blob' });
   }
 }

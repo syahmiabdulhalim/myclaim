@@ -1,13 +1,14 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { ClaimService } from '../../core/services/claim.service';
 import { RoleService } from '../../core/services/role.service';
-import { Claim, InformationRequest, LineOfBusiness, Market } from '../../core/models/claim.model';
+import { Claim, ClaimDocument, InformationRequest, LineOfBusiness, Market } from '../../core/models/claim.model';
 
 @Component({
   selector: 'app-claimant',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, DatePipe, DecimalPipe],
   template: `
     <div class="space-y-8">
       <div class="bg-white border border-slate-200 rounded-lg p-6 shadow-sm max-w-xl">
@@ -98,13 +99,17 @@ import { Claim, InformationRequest, LineOfBusiness, Market } from '../../core/mo
                       {{ c.status }}
                     </span>
                   </td>
-                  <td class="px-4 py-3">
+                  <td class="px-4 py-3 flex flex-wrap gap-1.5">
                     @if (c.status === 'PENDING_INFO') {
                       <button (click)="openRfi(c.id)"
                         class="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded text-xs font-medium cursor-pointer">
                         Reply Info Request
                       </button>
                     }
+                    <button (click)="viewDocuments(c)"
+                      class="px-2.5 py-1 bg-sky-50 text-sky-700 border border-sky-200 rounded text-xs font-medium hover:bg-sky-100 cursor-pointer">
+                      Docs
+                    </button>
                   </td>
                 </tr>
               } @empty {
@@ -114,6 +119,44 @@ import { Claim, InformationRequest, LineOfBusiness, Market } from '../../core/mo
           </table>
         </div>
       </div>
+
+      @if (selectedDocClaim(); as docClaim) {
+        <div class="bg-white border border-slate-200 rounded-lg p-5 shadow-sm space-y-4">
+          <div class="flex justify-between items-center">
+            <h3 class="font-semibold text-slate-900">Evidence & Documents — {{ docClaim.claimNumber }}</h3>
+            <button (click)="selectedDocClaim.set(null)" class="text-xs text-slate-500 hover:text-slate-800 cursor-pointer">Close</button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3 p-3 bg-slate-50 rounded-lg border border-dashed border-slate-300">
+            <input type="file" accept=".pdf,.jpg,.jpeg,.png" (change)="onFileSelected($event, docClaim.id)"
+              class="text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700 cursor-pointer" />
+            <span class="text-xs text-slate-500">Allowed: PDF, JPG, PNG (max 5MB)</span>
+          </div>
+
+          @if (uploadError()) {
+            <p class="text-xs text-red-600 font-medium">{{ uploadError() }}</p>
+          }
+
+          <div class="space-y-2 text-sm">
+            @for (doc of documents(); track doc.id) {
+              <div class="p-3 bg-slate-50 rounded border border-slate-100 flex justify-between items-center gap-4">
+                <div>
+                  <p class="font-medium text-slate-800">{{ doc.fileName }}</p>
+                  <p class="text-xs text-slate-500">
+                    {{ (doc.fileSize / 1024) | number:'1.0-1' }} KB • Uploaded by {{ doc.uploadedBy }} • {{ doc.uploadedAt | date:'short' }}
+                  </p>
+                </div>
+                <button (click)="downloadFile(doc)"
+                  class="px-3 py-1 bg-white text-slate-700 border border-slate-300 rounded text-xs font-medium hover:bg-slate-100 cursor-pointer">
+                  Download
+                </button>
+              </div>
+            } @empty {
+              <p class="text-slate-500 text-sm">No documents uploaded for this claim yet.</p>
+            }
+          </div>
+        </div>
+      }
 
       @if (activeRfis().length > 0) {
         <div class="p-5 bg-amber-50 border border-amber-300 rounded-lg space-y-3">
@@ -148,7 +191,10 @@ export class ClaimantComponent implements OnInit {
   lobs = signal<LineOfBusiness[]>([]);
   myClaims = signal<Claim[]>([]);
   activeRfis = signal<InformationRequest[]>([]);
+  selectedDocClaim = signal<Claim | null>(null);
+  documents = signal<ClaimDocument[]>([]);
   errorMessage = signal<string>('');
+  uploadError = signal<string>('');
   rfiReplies: Record<string, string> = {};
 
   form = { marketCode: '', lobCode: '', policyNumber: '', description: '' };
@@ -201,6 +247,58 @@ export class ClaimantComponent implements OnInit {
     });
   }
 
+  viewDocuments(claim: Claim) {
+    this.uploadError.set('');
+    this.selectedDocClaim.set(claim);
+    this.loadDocuments(claim.id);
+  }
+
+  loadDocuments(claimId: string) {
+    this.claimService.getDocuments(claimId).subscribe(docs => this.documents.set(docs));
+  }
+
+  onFileSelected(event: Event, claimId: string) {
+    this.uploadError.set('');
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    const allowedTypes = ['application/pdf', 'image/jpeg', 'image/png'];
+    if (!allowedTypes.includes(file.type)) {
+      this.uploadError.set('Only PDF, JPG, and PNG files are allowed.');
+      input.value = '';
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      this.uploadError.set('File must be smaller than 5MB.');
+      input.value = '';
+      return;
+    }
+
+    this.claimService.uploadDocument(claimId, file).subscribe({
+      next: () => {
+        this.loadDocuments(claimId);
+        input.value = '';
+      },
+      error: (err) => {
+        this.uploadError.set(err?.error?.message || 'Upload failed. Please try a valid PDF, JPG, or PNG.');
+        input.value = '';
+      }
+    });
+  }
+
+  downloadFile(doc: ClaimDocument) {
+    this.claimService.downloadDocument(doc.id).subscribe(blob => {
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = doc.fileName;
+      a.click();
+      window.URL.revokeObjectURL(url);
+    });
+  }
+
   badgeClass(status: string): string {
     const map: Record<string, string> = {
       SUBMITTED: 'bg-slate-100 text-slate-700',
@@ -212,5 +310,25 @@ export class ClaimantComponent implements OnInit {
       SETTLED: 'bg-slate-800 text-white'
     };
     return map[status] || 'bg-slate-100 text-slate-700';
+  }
+
+  slaBadge(claim: Claim): { label: string; css: string } {
+    if (!claim.slaDueAt || claim.status === 'SETTLED' || claim.status === 'REJECTED') {
+      return { label: 'Closed', css: 'bg-slate-100 text-slate-500' };
+    }
+    const diffHours = (new Date(claim.slaDueAt).getTime() - Date.now()) / 36e5;
+    if (diffHours < 0) {
+      return { label: `OVERDUE (${Math.abs(Math.floor(diffHours))}h)`, css: 'bg-red-100 text-red-700 font-bold' };
+    }
+    if (diffHours <= 24) {
+      return { label: `Due in ${Math.ceil(diffHours)}h`, css: 'bg-amber-100 text-amber-800 font-semibold' };
+    }
+    return { label: `${Math.ceil(diffHours / 24)}d left`, css: 'bg-emerald-100 text-emerald-700' };
+  }
+
+  priorityClass(priority?: string): string {
+    if (priority === 'HIGH') return 'bg-red-600 text-white';
+    if (priority === 'LOW') return 'bg-slate-200 text-slate-700';
+    return 'bg-blue-100 text-blue-800';
   }
 }

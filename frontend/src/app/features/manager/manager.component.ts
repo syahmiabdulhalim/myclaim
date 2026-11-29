@@ -23,26 +23,32 @@ import { AnalyticsSummary, Claim, ClaimAuditLog, Market } from '../../core/model
           </select>
         </div>
       </div>
-@if (summary(); as s) {
-  <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-    <div class="bg-white border border-slate-200 rounded-lg p-4 shadow-sm">
-      <p class="text-xs font-semibold text-slate-500 uppercase">Total Claims</p>
-      <p class="text-2xl font-bold text-slate-900 mt-1">{{ s.totalClaims }}</p>
-    </div>
-    <div class="bg-white border border-slate-200 rounded-lg p-4 shadow-sm">
-      <p class="text-xs font-semibold text-slate-500 uppercase">Open / In Progress</p>
-      <p class="text-2xl font-bold text-blue-600 mt-1">{{ s.openClaims }}</p>
-    </div>
-    <div class="bg-white border border-slate-200 rounded-lg p-4 shadow-sm">
-      <p class="text-xs font-semibold text-slate-500 uppercase">Total Reserve</p>
-      <p class="text-2xl font-bold text-amber-600 mt-1">{{ s.totalReserve | number:'1.2-2' }}</p>
-    </div>
-    <div class="bg-white border border-slate-200 rounded-lg p-4 shadow-sm">
-      <p class="text-xs font-semibold text-slate-500 uppercase">Total Settled</p>
-      <p class="text-2xl font-bold text-emerald-600 mt-1">{{ s.totalSettled | number:'1.2-2' }}</p>
-    </div>
-  </div>
-}
+
+      @if (summary(); as s) {
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
+          <div class="bg-white border border-slate-200 rounded-lg p-4 shadow-sm">
+            <p class="text-xs font-semibold text-slate-500 uppercase">Total Claims</p>
+            <p class="text-2xl font-bold text-slate-900 mt-1">{{ s.totalClaims }}</p>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-4 shadow-sm">
+            <p class="text-xs font-semibold text-slate-500 uppercase">Open / In Progress</p>
+            <p class="text-2xl font-bold text-blue-600 mt-1">{{ s.openClaims }}</p>
+          </div>
+          <div class="bg-white border border-red-200 rounded-lg p-4 shadow-sm">
+            <p class="text-xs font-semibold text-red-600 uppercase">Overdue SLA</p>
+            <p class="text-2xl font-bold text-red-600 mt-1">{{ s.overdueClaims }}</p>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-4 shadow-sm">
+            <p class="text-xs font-semibold text-slate-500 uppercase">Total Reserve (USD)</p>
+            <p class="text-2xl font-bold text-amber-600 mt-1">$ {{ s.totalReserveUsd | number:'1.2-2' }}</p>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-4 shadow-sm">
+            <p class="text-xs font-semibold text-slate-500 uppercase">Total Settled (USD)</p>
+            <p class="text-2xl font-bold text-emerald-600 mt-1">$ {{ s.totalSettledUsd | number:'1.2-2' }}</p>
+          </div>
+        </div>
+      }
+
       <div class="overflow-x-auto bg-white border border-slate-200 rounded-lg shadow-sm">
         <table class="w-full text-left text-sm">
           <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-xs">
@@ -51,6 +57,7 @@ import { AnalyticsSummary, Claim, ClaimAuditLog, Market } from '../../core/model
               <th class="px-4 py-3">Market</th>
               <th class="px-4 py-3">LOB</th>
               <th class="px-4 py-3">Status</th>
+              <th class="px-4 py-3">SLA / Priority</th>
               <th class="px-4 py-3">Officer</th>
               <th class="px-4 py-3 text-right">Reserve</th>
               <th class="px-4 py-3 text-right">Settled</th>
@@ -68,6 +75,16 @@ import { AnalyticsSummary, Claim, ClaimAuditLog, Market } from '../../core/model
                     {{ c.status }}
                   </span>
                 </td>
+                <td class="px-4 py-3">
+                  <div class="flex flex-col gap-1 items-start">
+                    <span [class]="slaBadge(c).css" class="px-2 py-0.5 rounded-full text-xs">
+                      {{ slaBadge(c).label }}
+                    </span>
+                    <span [class]="priorityClass(c.priority)" class="px-2 py-0.5 rounded text-[10px] uppercase font-semibold">
+                      {{ c.priority || 'NORMAL' }}
+                    </span>
+                  </div>
+                </td>
                 <td class="px-4 py-3 text-slate-600">{{ c.assignedOfficerId || '-' }}</td>
                 <td class="px-4 py-3 text-right font-mono">{{ c.estimatedReserve ? (c.estimatedReserve | number:'1.2-2') : '-' }}</td>
                 <td class="px-4 py-3 text-right font-mono">{{ c.settledAmount ? (c.settledAmount | number:'1.2-2') : '-' }}</td>
@@ -79,7 +96,7 @@ import { AnalyticsSummary, Claim, ClaimAuditLog, Market } from '../../core/model
                 </td>
               </tr>
             } @empty {
-              <tr><td colspan="8" class="px-4 py-6 text-center text-slate-500">No claims found.</td></tr>
+              <tr><td colspan="9" class="px-4 py-6 text-center text-slate-500">No claims found.</td></tr>
             }
           </tbody>
         </table>
@@ -139,6 +156,26 @@ export class ManagerComponent implements OnInit {
   viewHistory(claim: Claim) {
     this.selectedClaimNumber.set(claim.claimNumber);
     this.claimService.getAuditLogs(claim.id).subscribe(data => this.auditLogs.set(data));
+  }
+
+  slaBadge(claim: Claim): { label: string; css: string } {
+    if (!claim.slaDueAt || claim.status === 'SETTLED' || claim.status === 'REJECTED') {
+      return { label: 'Closed', css: 'bg-slate-100 text-slate-500' };
+    }
+    const diffHours = (new Date(claim.slaDueAt).getTime() - Date.now()) / 36e5;
+    if (diffHours < 0) {
+      return { label: `OVERDUE (${Math.abs(Math.floor(diffHours))}h)`, css: 'bg-red-100 text-red-700 font-bold' };
+    }
+    if (diffHours <= 24) {
+      return { label: `Due in ${Math.ceil(diffHours)}h`, css: 'bg-amber-100 text-amber-800 font-semibold' };
+    }
+    return { label: `${Math.ceil(diffHours / 24)}d left`, css: 'bg-emerald-100 text-emerald-700' };
+  }
+
+  priorityClass(priority?: string): string {
+    if (priority === 'HIGH') return 'bg-red-600 text-white';
+    if (priority === 'LOW') return 'bg-slate-200 text-slate-700';
+    return 'bg-blue-100 text-blue-800';
   }
 
   badgeClass(status: string): string {
