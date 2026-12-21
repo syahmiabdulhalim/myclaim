@@ -1,0 +1,114 @@
+<div class="space-y-8">
+  <div class="panel p-6 max-w-xl">
+    <h1 class="section-title mb-4">File a claim</h1>
+
+    @if (errorMessage()) {
+      <div class="notice mb-4" role="alert">
+        <span>{{ errorMessage() }}</span>
+        <button type="button" (click)="errorMessage.set('')" appIconBtn="close" label="Dismiss"></button>
+      </div>
+    }
+
+    <form (ngSubmit)="submit()" class="space-y-3">
+      <div class="grid grid-cols-2 gap-3">
+        <select [(ngModel)]="form.marketCode" name="marketCode" required aria-label="Market" class="field" [class.text-muted]="!form.marketCode">
+          <option value="" disabled>Market</option>
+          @for (m of markets(); track m.code) {
+            <option [value]="m.code">{{ m.name }} ({{ m.currencyCode }})</option>
+          }
+        </select>
+
+        <select [(ngModel)]="form.lobCode" name="lobCode" (change)="onLobChange()" required aria-label="Line of business" class="field" [class.text-muted]="!form.lobCode">
+          <option value="" disabled>Line of business</option>
+          @for (l of lobs(); track l.code) {
+            <option [value]="l.code">{{ l.displayName }}</option>
+          }
+        </select>
+      </div>
+
+      <input [(ngModel)]="form.policyNumber" name="policyNumber" placeholder="Policy number, like POL-MY-1001" required
+        aria-label="Policy number" class="field" />
+
+      <label class="label">
+        Incident date
+        <input type="date" [(ngModel)]="form.incidentDate" name="incidentDate" required class="field" />
+      </label>
+
+      <textarea [(ngModel)]="form.description" name="description" placeholder="What happened" rows="3" required
+        aria-label="Incident description" class="field"></textarea>
+
+      @if (form.lobCode === 'MOTOR') {
+        <fieldset class="inset p-4 space-y-2.5">
+          <legend class="label float-left mb-1">Motor incident details</legend>
+          <input [(ngModel)]="incidentDetails.plateNumber" name="plateNumber" placeholder="Plate number, like VAB 1234" required
+            aria-label="Vehicle plate number" class="field clear-left" />
+          <input [(ngModel)]="incidentDetails.workshop" name="workshop" placeholder="Preferred workshop, optional"
+            aria-label="Preferred workshop" class="field" />
+        </fieldset>
+      }
+
+      @if (form.lobCode === 'PROPERTY') {
+        <fieldset class="inset p-4 space-y-2.5">
+          <legend class="label float-left mb-1">Property incident details</legend>
+          <input [(ngModel)]="incidentDetails.propertyAddress" name="propertyAddress" placeholder="Property address" required
+            aria-label="Property address" class="field clear-left" />
+          <input [(ngModel)]="incidentDetails.damageType" name="damageType" placeholder="Damage, like fire, flood or theft" required
+            aria-label="Damage type" class="field" />
+        </fieldset>
+      }
+
+      <button type="submit" [disabled]="submitting()" [attr.aria-busy]="submitting()" class="btn btn-primary w-full">
+        {{ submitting() ? 'Submitting…' : 'Submit claim' }}
+      </button>
+      @if (submitted()) {
+        <p class="msg-good" role="status">Claim {{ submitted() }} is filed. It is listed below with status Submitted</p>
+      }
+    </form>
+  </div>
+
+  <div class="space-y-3">
+    <h2 class="section-title">My claims</h2>
+    <app-table-card>
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Claim</th>
+            <th>Market</th>
+            <th>Line</th>
+            <th>Policy</th>
+            <th>Status</th>
+            <th><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (loading() || loadError()) {
+            <app-table-state [cols]="6" what="your claims" [error]="loadError()" (retry)="loadMyClaims()" />
+          } @else {
+          @for (c of myClaims(); track c.id) {
+            <tr>
+              <td><a [routerLink]="['/claims', c.id]" class="id">{{ c.claimNumber }}</a></td>
+              <td>{{ c.marketCode }}</td>
+              <td>{{ codeLabel(c.lobCode) }}</td>
+              <td class="dim">{{ c.policyNumber }}</td>
+              <td>
+                <span [class]="badgeClass(c.status)">{{ codeLabel(c.status) }}</span>
+              </td>
+              <td>
+                <div class="flex gap-1.5 justify-end">
+                  @if (c.status === 'PENDING_INFO') {
+                    <a [routerLink]="['/claims', c.id]" class="btn btn-sm btn-next"><app-icon name="reply" [size]="16" />Reply needed</a>
+                  } @else {
+                    <a [routerLink]="['/claims', c.id]" appIconBtn="view" label="View claim"></a>
+                  }
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6" class="empty">No claims yet. File one above</td></tr>
+          }
+          }
+        </tbody>
+      </table>
+    </app-table-card>
+  </div>
+</div>

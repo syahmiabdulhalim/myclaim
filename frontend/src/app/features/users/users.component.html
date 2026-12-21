@@ -1,0 +1,87 @@
+<div class="space-y-6">
+  <h1 class="page-title">Users</h1>
+
+  <section class="panel p-5 space-y-3" aria-labelledby="h-add">
+    <h2 id="h-add" class="panel-title">Add a user</h2>
+    <form (ngSubmit)="createUser()" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
+      <label class="label">Username
+        <input [(ngModel)]="newUser.username" name="username" placeholder="staff-02" required autocomplete="off" class="field field-sm" />
+      </label>
+      <label class="label">Full name
+        <input [(ngModel)]="newUser.fullName" name="fullName" required autocomplete="off" class="field field-sm" />
+      </label>
+      <label class="label">Password
+        <input [(ngModel)]="newUser.password" name="password" type="password" placeholder="6 characters or more" required
+          autocomplete="new-password" class="field field-sm" />
+      </label>
+      <label class="label">Role
+        <select [(ngModel)]="newUser.role" name="role" class="field field-sm">
+          <option value="CLAIMANT">Claimant</option>
+          <option value="STAFF">Staff</option>
+          <option value="MANAGER">Manager</option>
+        </select>
+      </label>
+      <button type="submit" [disabled]="creatingUser()" [attr.aria-busy]="creatingUser()" class="btn btn-sm btn-primary">
+        <app-icon name="plus" [size]="16" />{{ creatingUser() ? 'Adding…' : 'Add user' }}
+      </button>
+    </form>
+    @if (userError()) {
+      <p class="msg-error" role="alert">{{ userError() }}</p>
+    }
+    @if (userSuccess()) {
+      <p class="msg-good" role="status">{{ userSuccess() }}</p>
+    }
+  </section>
+
+  <app-table-card>
+    <div toolbar class="table-toolbar flex flex-wrap items-center gap-2" role="search" aria-label="Filter users">
+      <input type="search" [value]="q()" (input)="q.set(value($event))" aria-label="Search users"
+        placeholder="Search name or username" class="field field-sm flex-1 min-w-56" />
+      <select [value]="role()" (change)="role.set(value($event))" aria-label="Role" class="field field-sm w-auto">
+        <option value="">All roles</option>
+        <option value="CLAIMANT">Claimant</option>
+        <option value="STAFF">Staff</option>
+        <option value="MANAGER">Manager</option>
+      </select>
+      <span class="meta ml-auto" role="status">{{ shown().length }} of {{ users().length }} accounts</span>
+    </div>
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Username</th>
+          <th>Full name</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th>Created</th>
+          <th><span class="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loading() || loadError()) {
+          <app-table-state [cols]="6" what="accounts" [error]="loadError()" (retry)="loadUsers()" />
+        } @else {
+        @for (u of shown(); track u.id) {
+          <tr>
+            <td class="id">{{ u.username }}</td>
+            <td>{{ u.fullName }}</td>
+            <td><span class="tag">{{ codeLabel(u.role) }}</span></td>
+            <td><span [class]="u.enabled ? 'tag tag-good' : 'tag tag-bad'">{{ u.enabled ? 'Active' : 'Disabled' }}</span></td>
+            <td class="dim">{{ u.createdAt | date:'d MMM y' }}</td>
+            <td>
+              <div class="flex justify-end">
+                <button type="button" (click)="toggleUserStatus(u)"
+                  [disabled]="togglingUserId() === u.id || u.username === roleService.currentUserId()"
+                  [appIconBtn]="u.enabled ? 'disable' : 'enable'"
+                  [label]="u.username === roleService.currentUserId() ? 'You cannot disable your own account' : (u.enabled ? 'Disable ' : 'Enable ') + u.username"
+                  [class.is-danger]="u.enabled" [class.is-good]="!u.enabled"></button>
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="6" class="empty">{{ users().length ? 'No accounts match' : 'No accounts yet' }}</td></tr>
+        }
+        }
+      </tbody>
+    </table>
+  </app-table-card>
+</div>

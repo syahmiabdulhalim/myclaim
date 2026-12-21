@@ -9,8 +9,11 @@ import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -43,6 +46,9 @@ public class Claim {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String description;
 
+    @Column(name = "incident_date")
+    private LocalDate incidentDate;
+
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "incident_details", nullable = false, columnDefinition = "jsonb")
     private Map<String, Object> incidentDetails = new HashMap<>();
@@ -74,7 +80,22 @@ public class Claim {
     private Instant slaDueAt;
 
     @Column(name = "priority", nullable = false)
-    private String priority = "NORMAL"; 
+    private String priority = "NORMAL";
+
+    @Column(name = "triage_score", nullable = false)
+    private int triageScore;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "triage_reasons", nullable = false, columnDefinition = "jsonb")
+    private List<String> triageReasons = new ArrayList<>();
+
+    // Every status change (here, RfiService, anywhere) restarts the SLA clock for the new stage.
+    public void setStatus(ClaimStatus status) {
+        if (status != this.status) {
+            this.status = status;
+            this.slaDueAt = ClaimService.calculateSlaDueAt(status, priority);
+        }
+    }
 
     @PrePersist
     protected void onCreate() {

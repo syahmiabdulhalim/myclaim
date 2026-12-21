@@ -17,6 +17,7 @@ export interface Claim {
   marketCode: string;
   lobCode: string;
   policyNumber: string;
+  incidentDate?: string | null;
   claimantId: string;
   assignedOfficerId?: string;
   description: string;
@@ -29,6 +30,8 @@ export interface Claim {
   updatedAt: string;
   slaDueAt?: string | null;
   priority?: 'LOW' | 'NORMAL' | 'HIGH';
+  triageScore?: number;
+  triageReasons?: string[];
 }
 
 export interface InformationRequest {
@@ -95,4 +98,55 @@ export interface CreateUserRequest {
   password: string;
   role: 'CLAIMANT' | 'STAFF' | 'MANAGER';
   fullName: string;
+}
+export interface ClaimTransaction {
+  id: string;
+  claimId: string;
+  type: 'RESERVE' | 'PAYMENT';
+  amount: number;
+  note?: string | null;
+  createdBy: string;
+  createdAt: string;
+}
+
+/** Display form of a status or priority code: IN_REVIEW becomes "In review". */
+export function codeLabel(code?: string | null): string {
+  if (!code) return '';
+  const words = code.toLowerCase().split('_');
+  return words.join(' ').replace(/^./, c => c.toUpperCase());
+}
+
+/** Tag classes and labels shared by every screen that shows a claim. */
+export function statusTag(status: string): string {
+  const map: Record<string, string> = {
+    PENDING_INFO: 'tag tag-warn', APPROVED: 'tag tag-good', REJECTED: 'tag tag-bad', SETTLED: 'tag tag-strong'
+  };
+  return map[status] || 'tag';
+}
+
+export function slaTag(claim: Claim): { label: string; css: string } {
+  if (!claim.slaDueAt || claim.status === 'SETTLED' || claim.status === 'REJECTED') {
+    return { label: 'Closed', css: 'tag tag-quiet' };
+  }
+  const hours = (new Date(claim.slaDueAt).getTime() - Date.now()) / 36e5;
+  if (hours < 0) return { label: `Overdue ${Math.abs(Math.floor(hours))}h`, css: 'tag tag-alert' };
+  if (hours <= 24) return { label: `Due in ${Math.ceil(hours)}h`, css: 'tag tag-warn' };
+  return { label: `${Math.ceil(hours / 24)}d left`, css: 'tag' };
+}
+
+export function priorityTag(priority?: string): string {
+  return priority === 'HIGH' ? 'tag tag-alert' : 'tag tag-quiet';
+}
+
+/** The main path a claim walks; Pending info and Rejected are side states shown against it. */
+export const CLAIM_PATH = ['SUBMITTED', 'ASSIGNED', 'IN_REVIEW', 'APPROVED', 'SETTLED'] as const;
+
+/** What anyone may see about a claim, given its claim number and policy number. */
+export interface PublicClaimStatus {
+  claimNumber: string;
+  status: string;
+  marketCode: string;
+  lobCode: string;
+  submittedOn: string;
+  updatedAt: string;
 }

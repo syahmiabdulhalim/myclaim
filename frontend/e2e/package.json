@@ -1,0 +1,11 @@
+{
+  "name": "myclaim-e2e",
+  "private": true,
+  "description": "Browser tests against a running app and API. Kept apart from the app so npm ci in Docker and CI never downloads Chrome.",
+  "scripts": {
+    "e2e": "node run.cjs"
+  },
+  "devDependencies": {
+    "puppeteer": "^26.3.0"
+  }
+}

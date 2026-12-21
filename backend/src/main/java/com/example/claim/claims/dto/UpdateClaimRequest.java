@@ -1,9 +1,6 @@
 package com.example.claim.claims.dto;
 
-import java.math.BigDecimal;
-
+/** Status only: reserve and payment amounts change through the ledger (POST /claims/{id}/transactions). */
 public record UpdateClaimRequest(
-    String status,
-    BigDecimal estimatedReserve,
-    BigDecimal settledAmount
+    String status
 ) {}

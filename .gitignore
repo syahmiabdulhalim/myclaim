@@ -4,3 +4,5 @@ frontend/.angular/
 frontend/dist/
 .env
 uploads/
+frontend/e2e/node_modules/
+frontend/e2e/out/

@@ -1,0 +1,3 @@
+ALTER TABLE claims
+    ADD COLUMN IF NOT EXISTS triage_score INT NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS triage_reasons JSONB NOT NULL DEFAULT '[]'::jsonb;

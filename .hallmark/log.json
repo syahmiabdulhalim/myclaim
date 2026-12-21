@@ -1,0 +1,15 @@
+[
+ {
+  "mode": "redesign",
+  "depth": "restyle",
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "brand",
+  "axes": "light/grotesk-sans/chromatic-red",
+  "nav": "kept top bar",
+  "signature": "claims queue with red reserved for late and high-priority work",
+  "waived": [],
+  "prompt": "redesign all screens; keep layout; dull; red like AIA",
+  "date": "2026-12-21"
+ }
+]

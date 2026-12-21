@@ -1,0 +1,65 @@
+<div class="max-w-2xl space-y-6">
+  <div class="space-y-2">
+    <h1 class="page-title">Check a claim's status</h1>
+    <p class="text-ink-2">Enter the claim number from your confirmation and the policy number it was filed against. No account needed</p>
+  </div>
+
+  <form (ngSubmit)="check()" class="panel p-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end">
+    <label class="label">Claim number
+      <input [(ngModel)]="claimNumber" name="claimNumber" required autocomplete="off" spellcheck="false"
+        placeholder="CLM-MY-1A2B3C" class="field font-mono" />
+    </label>
+    <label class="label">Policy number
+      <input [(ngModel)]="policyNumber" name="policyNumber" required autocomplete="off" spellcheck="false"
+        placeholder="POL-MY-1001" class="field font-mono" />
+    </label>
+    <button type="submit" [disabled]="checking() || !claimNumber.trim() || !policyNumber.trim()" [attr.aria-busy]="checking()" class="btn btn-primary">
+      {{ checking() ? 'Checking…' : 'Check status' }}
+    </button>
+  </form>
+
+  <div aria-live="polite">
+    @if (error()) {
+      <p class="msg-error" role="alert">{{ error() }}</p>
+    }
+
+    @if (result(); as r) {
+      <section class="panel p-5 space-y-4" aria-labelledby="h-result">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="h-result" class="file-number">{{ r.claimNumber }}</h2>
+          <span [class]="statusTag(r.status)">{{ codeLabel(r.status) }}</span>
+        </div>
+
+        @if (r.status === 'REJECTED') {
+          <p class="text-ink-2">This claim was not approved. The reasons are in your claim file: sign in to read them, or contact your claims officer</p>
+        } @else {
+          <ol class="path p-0" aria-label="Where this claim is">
+            @for (s of path; track s; let i = $index) {
+              <li class="path-step" [class.is-done]="i < step()" [class.is-now]="i === step()" [attr.aria-current]="i === step() ? 'step' : null">
+                <span class="path-dot" aria-hidden="true"></span>{{ codeLabel(s) }}
+              </li>
+            }
+          </ol>
+        }
+
+        @if (r.status === 'PENDING_INFO') {
+          <p class="msg-warn">We need more information from you before the review can go on. Sign in to reply</p>
+        }
+
+        <dl class="facts">
+          <div><dt>Market</dt><dd>{{ r.marketCode }}</dd></div>
+          <div><dt>Line</dt><dd>{{ codeLabel(r.lobCode) }}</dd></div>
+          <div><dt>Submitted</dt><dd>{{ r.submittedOn | date:'d MMM y' }}</dd></div>
+          <div><dt>Last update</dt><dd>{{ r.updatedAt | date:'d MMM y, HH:mm' }}</dd></div>
+        </dl>
+
+        @if (!auth.isLoggedIn()) {
+          <a routerLink="/login" class="btn btn-sm" [class.btn-next]="r.status === 'PENDING_INFO'">
+            @if (r.status === 'PENDING_INFO') { <app-icon name="reply" [size]="16" /> }
+            Sign in for the full claim file
+          </a>
+        }
+      </section>
+    }
+  </div>
+</div>
