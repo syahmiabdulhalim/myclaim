@@ -78,4 +78,5 @@ class PolicyCoverageTest {
     void futureIncidentIsRejected() {
         assertTrue(rejection("POL-MY-1001", "claimant-01", "MY", "MOTOR", LocalDate.now().plusDays(5)).contains("future"));
     }
+
 }

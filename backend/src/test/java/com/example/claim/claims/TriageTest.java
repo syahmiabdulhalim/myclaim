@@ -114,4 +114,5 @@ class TriageTest {
         claimService.applyTriage(claim, filedAt);
         assertEquals(almostDue, claim.getSlaDueAt(), "an earlier deadline is kept");
     }
+
 }

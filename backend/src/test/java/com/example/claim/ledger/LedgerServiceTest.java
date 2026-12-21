@@ -47,7 +47,7 @@ class LedgerServiceTest {
     }
 
     private void post(TransactionType type, String amount) {
-        ledger.post(claim, type, new BigDecimal(amount), null, "staff-01");
+        ledger.post(claim, type, new BigDecimal(amount), null, UUID.randomUUID(), "staff-01");
     }
 
     private String rejection(TransactionType type, String amount) {
@@ -116,5 +116,29 @@ class LedgerServiceTest {
         clearInvocations(transactionRepository);
         ledger.releaseOutstanding(claim, "staff-01", "closing");
         verify(transactionRepository, never()).save(any());
+    }
+
+    @Test
+    void aRetryWithTheSameKeyReturnsTheFirstEntryAndPostsNothing() {
+        UUID key = UUID.randomUUID();
+        ClaimTransaction first = ledger.post(claim, TransactionType.RESERVE, new BigDecimal("5000"), null, key, "staff-01");
+        when(transactionRepository.findByClaimIdAndIdempotencyKey(claim.getId(), key)).thenReturn(Optional.of(first));
+
+        ClaimTransaction again = ledger.post(claim, TransactionType.RESERVE, new BigDecimal("5000.00"), null, key, "staff-01");
+
+        assertSame(first, again);
+        assertEquals(0, new BigDecimal("5000").compareTo(claim.getEstimatedReserve()), "reserve not doubled");
+        verify(transactionRepository, times(1)).save(any());
+    }
+
+    @Test
+    void reusingAKeyForADifferentAmountIsRefused() {
+        UUID key = UUID.randomUUID();
+        ClaimTransaction first = ledger.post(claim, TransactionType.RESERVE, new BigDecimal("5000"), null, key, "staff-01");
+        when(transactionRepository.findByClaimIdAndIdempotencyKey(claim.getId(), key)).thenReturn(Optional.of(first));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+            () -> ledger.post(claim, TransactionType.RESERVE, new BigDecimal("6000"), null, key, "staff-01"));
+        assertEquals(409, ex.getStatusCode().value());
     }
 }

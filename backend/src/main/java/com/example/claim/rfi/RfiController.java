@@ -32,7 +32,7 @@ public class RfiController {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('STAFF', 'MANAGER')")
     public InformationRequest createRfi(@PathVariable UUID claimId, @Valid @RequestBody CreateRfiRequest req, Authentication auth) {
-        return rfiService.createRfi(claimId, auth.getName(), req.question());
+        return rfiService.createRfi(claimId, req.question(), auth);
     }
 
     @PutMapping("/rfis/{rfiId}/respond")

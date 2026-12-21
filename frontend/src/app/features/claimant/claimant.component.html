@@ -1,9 +1,7 @@
-<div class="space-y-8">
-  <div class="panel p-6 max-w-xl">
-    <h1 class="section-title mb-4">File a claim</h1>
-
+<div class="space-y-6">
+  <app-modal heading="File a claim" [open]="formOpen()" (closed)="formOpen.set(false)">
     @if (errorMessage()) {
-      <div class="notice mb-4" role="alert">
+      <div class="notice" role="alert">
         <span>{{ errorMessage() }}</span>
         <button type="button" (click)="errorMessage.set('')" appIconBtn="close" label="Dismiss"></button>
       </div>
@@ -60,14 +58,17 @@
       <button type="submit" [disabled]="submitting()" [attr.aria-busy]="submitting()" class="btn btn-primary w-full">
         {{ submitting() ? 'Submitting…' : 'Submit claim' }}
       </button>
-      @if (submitted()) {
-        <p class="msg-good" role="status">Claim {{ submitted() }} is filed. It is listed below with status Submitted</p>
-      }
     </form>
-  </div>
+  </app-modal>
 
   <div class="space-y-3">
-    <h2 class="section-title">My claims</h2>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h1 class="page-title">My claims</h1>
+      <button type="button" (click)="openForm()" class="btn btn-primary"><app-icon name="plus" [size]="16" />File a claim</button>
+    </div>
+    @if (submitted()) {
+      <p class="msg-good" role="status">Claim {{ submitted() }} is filed. It is at the top of the list with status Submitted</p>
+    }
     <app-table-card>
       <table class="table">
         <thead>
@@ -110,5 +111,6 @@
         </tbody>
       </table>
     </app-table-card>
+    <app-pager [page]="page()" [size]="pageSize" [total]="total()" [shown]="myClaims().length" label="Your claim pages" (pageChange)="goTo($event)" />
   </div>
 </div>

@@ -132,11 +132,16 @@ export class ClaimFileComponent implements OnInit {
     this.move(status);
   }
 
+  // Resending the same entry (after a timeout or error) reuses its key, so the server posts it at most once.
+  private entryKey = { entry: '', key: '' };
+
   postEntry() {
     const { type, amount, note } = this.entry;
     if (amount === null) return;
-    this.run(this.api.postTransaction(this.claim()!.id, { type, amount, note: note.trim() || undefined }),
-      () => this.entry = { type: 'RESERVE', amount: null, note: '' });
+    const sig = JSON.stringify([this.claim()!.id, type, amount]);
+    if (this.entryKey.entry !== sig) this.entryKey = { entry: sig, key: crypto.randomUUID() };
+    this.run(this.api.postTransaction(this.claim()!.id, { type, amount, note: note.trim() || undefined, idempotencyKey: this.entryKey.key }),
+      () => { this.entry = { type: 'RESERVE', amount: null, note: '' }; this.entryKey = { entry: '', key: '' }; });
   }
 
   ask() {

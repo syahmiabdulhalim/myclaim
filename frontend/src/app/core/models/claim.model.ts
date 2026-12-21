@@ -89,8 +89,11 @@ export interface UserSummary {
   username: string;
   role: 'CLAIMANT' | 'STAFF' | 'MANAGER';
   fullName: string;
+  email: string | null;
   enabled: boolean;
   createdAt: string;
+  /** Markets a staff member or manager works in; empty = every market. */
+  marketCodes: string[];
 }
 
 export interface CreateUserRequest {
@@ -98,6 +101,8 @@ export interface CreateUserRequest {
   password: string;
   role: 'CLAIMANT' | 'STAFF' | 'MANAGER';
   fullName: string;
+  email?: string;
+  marketCodes: string[];
 }
 export interface ClaimTransaction {
   id: string;
@@ -125,6 +130,9 @@ export function statusTag(status: string): string {
 }
 
 export function slaTag(claim: Claim): { label: string; css: string } {
+  if (claim.status === 'PENDING_INFO') {
+    return { label: 'Paused', css: 'tag tag-quiet' }; // clock stops while the claimant answers
+  }
   if (!claim.slaDueAt || claim.status === 'SETTLED' || claim.status === 'REJECTED') {
     return { label: 'Closed', css: 'tag tag-quiet' };
   }

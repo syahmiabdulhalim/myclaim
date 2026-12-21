@@ -1,4 +1,4 @@
-const { WEB, API_ROOT, OUT, BUILT_API, toApi, rewrite, seedClaims } = require('./env.cjs');
+const { WEB, API_ROOT, OUT, BUILT_API, toApi, rewrite, seedClaims, signInPage } = require('./env.cjs');
 // Queue filters, side bar highlight on a claim file, icon tooltips, and screenshots of the new components.
 const puppeteer = require('puppeteer');
 const out = OUT;
@@ -11,10 +11,7 @@ let fails = 0; const log = (ok, m) => { if (!ok) fails++; console.log((ok ? 'PAS
   await p.setRequestInterception(true);
   p.on('request', rewrite);
   const errs = []; p.on('pageerror', e => errs.push(e.message));
-  const login = async (u) => {
-    const r = await fetch(API_ROOT + '/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: u, password: 'password123' }) }).then(x => x.json());
-    await p.goto(WEB + '/login'); await p.evaluate(d => { localStorage.clear(); localStorage.setItem('token', d.token); localStorage.setItem('username', d.username); localStorage.setItem('role', d.role); }, r);
-  };
+  const login = u => signInPage(p, u);
   const count = () => p.evaluate(() => document.querySelector('[role=search] [role=status]').textContent.trim());
   const rows = () => p.evaluate(() => [...document.querySelectorAll('tbody tr')].filter(r => r.querySelector('a.id')).length);
 
@@ -58,7 +55,11 @@ let fails = 0; const log = (ok, m) => { if (!ok) fails++; console.log((ok ? 'PAS
   log(tip.name === 'View claim' && tip.op === '1', 'icon button has a name and shows its tooltip: ' + JSON.stringify(tip));
   await p.screenshot({ path: `${out}/queue.png` });
 
-  await login('manager-01'); await p.goto(WEB + '/manager/users', { waitUntil: 'networkidle0' }); await sleep(600);
+  await login('manager-01'); await p.goto(WEB + '/manager', { waitUntil: 'networkidle0' }); await sleep(800);
+  const mrows = await rows();
+  const mpager = await p.evaluate(() => document.querySelector('nav[aria-label="Claim pages"] .meta')?.textContent.trim() || '');
+  log(mrows <= 25 && (mrows < 25 || mpager.startsWith('1–25 of')), `manager overview is paged: ${mrows} rows ${mpager}`);
+  await p.goto(WEB + '/manager/users', { waitUntil: 'networkidle0' }); await sleep(600);
   await p.screenshot({ path: `${out}/manager-users.png` });
   await p.setViewport({ width: 390, height: 844 }); await p.goto(WEB + '/staff', { waitUntil: 'networkidle0' }); await sleep(500);
   await p.screenshot({ path: `${out}/queue-phone.png`, fullPage: true });

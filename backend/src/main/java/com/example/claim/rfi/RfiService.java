@@ -32,9 +32,9 @@ public class RfiService {
     }
 
     @Transactional
-    public InformationRequest createRfi(UUID claimId, String requestedBy, String question) {
-        Claim claim = claimRepository.findById(claimId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Claim not found"));
+    public InformationRequest createRfi(UUID claimId, String question, Authentication auth) {
+        String requestedBy = auth.getName();
+        Claim claim = claimService.getClaimForUser(claimId, auth);
 
         if (!claim.getStatus().canTransitionTo(ClaimStatus.PENDING_INFO)) {
             throw new ResponseStatusException(

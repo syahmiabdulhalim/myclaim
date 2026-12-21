@@ -94,11 +94,5 @@
     </table>
   </app-table-card>
 
-  @if (!loading() && !loadError() && total() > claims().length) {
-    <nav class="flex items-center justify-end gap-3" aria-label="Queue pages">
-      <span class="meta">{{ range().from }}–{{ range().to }} of {{ total() }}</span>
-      <button type="button" class="btn btn-sm" [disabled]="!range().hasPrev" (click)="f.page.set(f.page() - 1)">Previous</button>
-      <button type="button" class="btn btn-sm" [disabled]="!range().hasNext" (click)="f.page.set(f.page() + 1)">Next</button>
-    </nav>
-  }
+  <app-pager [page]="f.page()" [size]="pageSize" [total]="total()" [shown]="claims().length" label="Queue pages" (pageChange)="f.page.set($event)" />
 </div>

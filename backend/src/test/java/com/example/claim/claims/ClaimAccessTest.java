@@ -23,6 +23,9 @@ class ClaimAccessTest {
     @Mock
     private ClaimRepository claimRepository;
 
+    @Mock
+    private com.example.claim.users.MarketScope marketScope;
+
     @InjectMocks
     private ClaimService claimService;
 
@@ -67,4 +70,32 @@ class ClaimAccessTest {
         claim.setStatus(ClaimStatus.SETTLED);
         assertNull(claim.getSlaDueAt());
     }
+
+    @Test
+    void staffGet404ForAClaimOutsideTheirMarkets() {
+        Claim claim = claimOwnedBy("claimant-01");
+        claim.setMarketCode("SG");
+        Authentication staff = user("staff-my", "STAFF");
+        when(marketScope.of(staff)).thenReturn(java.util.Set.of("MY"));
+
+        var ex = assertThrows(ResponseStatusException.class, () -> claimService.getClaimForUser(claim.getId(), staff));
+        assertEquals(404, ex.getStatusCode().value());
+    }
+
+    @Test
+    void staffCanReadAClaimInTheirMarket() {
+        Claim claim = claimOwnedBy("claimant-01");
+        claim.setMarketCode("MY");
+        Authentication staff = user("staff-my", "STAFF");
+        when(marketScope.of(staff)).thenReturn(java.util.Set.of("MY", "TH"));
+
+        assertSame(claim, claimService.getClaimForUser(claim.getId(), staff));
+    }
+
+    @Test
+    void noMarketsMeansEveryMarket() {
+        assertTrue(com.example.claim.users.MarketScope.allows(java.util.Set.of(), "ID"));
+        assertFalse(com.example.claim.users.MarketScope.allows(java.util.Set.of("MY"), "ID"));
+    }
+
 }

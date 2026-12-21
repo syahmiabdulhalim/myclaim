@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { catchError, combineLatest, debounceTime, distinctUntilChanged, of, switchMap, tap } from 'rxjs';
@@ -11,10 +11,12 @@ import { TableCardComponent } from '../../core/ui/table-card.component';
 import { TableStateComponent } from '../../core/ui/table-state.component';
 
 /** The officer's queue. The server filters, sorts and pages it; picking up happens here, everything else on the claim's own page. */
+import { PagerComponent } from '../../core/ui/pager.component';
+
 @Component({
   selector: 'app-staff',
   standalone: true,
-  imports: [RouterLink, IconButtonComponent, TableCardComponent, TableStateComponent],
+  imports: [RouterLink, IconButtonComponent, TableCardComponent, TableStateComponent, PagerComponent],
   templateUrl: './staff.component.html'
 })
 export class StaffComponent {
@@ -34,11 +36,7 @@ export class StaffComponent {
   errorMessage = signal<string>('');
   private refresh = signal(0);
 
-  /** "1–25 of 80": where this page sits in the whole result. */
-  range = computed(() => {
-    const from = this.f.page() * QUEUE_PAGE_SIZE;
-    return { from: this.total() ? from + 1 : 0, to: from + this.claims().length, hasPrev: this.f.page() > 0, hasNext: from + this.claims().length < this.total() };
-  });
+  readonly pageSize = QUEUE_PAGE_SIZE;
 
   constructor() {
     combineLatest([toObservable(this.f.params), toObservable(this.refresh)]).pipe(

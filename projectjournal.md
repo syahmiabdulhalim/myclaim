@@ -124,3 +124,31 @@ A running log of architectural decisions, bugs hit, and lessons learned while bu
 ### Next Steps
 - Add JUnit 5 unit tests for `FileValidator` (valid files, oversized payloads, and spoofed extensions) and SLA calculation logic.
 - Optional: Add a Manager-only User Directory view (`GET /api/v1/users`) and finalize `README.md` with architecture diagrams and Docker quick-start instructions.
+
+---
+
+## 2026-12-21 — Phase 5 & 6: Hardening, then the Brainstorm Pain Points
+
+### Phase 5 (built after Phase 4, recorded here)
+- **Policies (`V9`):** claims are checked against a real policy: holder, market, line of business and policy period. One error message covers "missing" and "someone else's" so claimants cannot probe policy numbers.
+- **Ledger (`V10`):** reserve and payment changes are rows in an append-only `claim_transactions` table (a trigger refuses `UPDATE`/`DELETE`); the claim's totals are running sums. Closing a claim releases any unpaid reserve.
+- **Triage (`V11`):** a pure `Triage.score` function with readable reasons; escalation to `HIGH` pulls the SLA in, never out.
+- **Sessions & abuse (`V12`–`V14`):** HttpOnly cookies, 15-minute access tokens, refresh tokens stored as SHA-256 hashes, one-time password reset links, and per-minute rate limits counted in PostgreSQL so all instances share them.
+- **Also:** claimant e-mails on status changes, a public status page, ClamAV upload scanning, Actuator + Prometheus on a separate port, ECS JSON logs, and the Manager User Directory.
+
+### Phase 6 — the four pain points from `Brainstorm.md`
+1. **SLA pause during RFI (`V16`).** `Claim.setStatus` was already the one place every status change goes through, so pause and resume live there: entering `PENDING_INFO` saves the seconds left and clears `sla_due_at`; the reply restores it. Clearing the deadline meant the overdue KPI, the "due soon" filter and the SLA sort all handled paused claims with no changes. An overdue claim stays overdue after the reply.
+2. **Idempotency keys (`V17`).** The ledger endpoint requires an `idempotencyKey`; a unique index on `(claim_id, idempotency_key)` backs it. A replay returns the original row even if the claim has moved on since; the same key with a different amount is a `409`. The frontend reuses the key while the same entry is resent.
+3. **Market scoping (`V18`).** `users.market_codes` (empty = every market) is read from the database on each request through `MarketScope`, so a change applies at once instead of when the token renews. Out-of-market claims return `404` (ids don't leak); claimants are unaffected.
+4. **Kafka (`V19`).** Chose a **transactional outbox** over "send after commit": `AuditService.log` writes the event in the same transaction as the change, and `OutboxRelay` sends it to `claim-events` every second (`FOR UPDATE SKIP LOCKED`, oldest first, stopping at the first failure). Two consumers: `claim-email` (one group, each e-mail sent once) and a per-instance dashboard group that pushes Server-Sent Events to open manager dashboards. With no broker configured, the relay calls the same handlers in-process, so tests and local runs need no Kafka.
+
+### Issues Hit & Lessons Learned
+1. **Integration tests without Docker.** In WSL without Docker Desktop integration, every `@SpringBootTest` failed on `Connect timed out`. A throwaway cluster from the installed PostgreSQL 16 binaries (`initdb` + `pg_ctl` on a spare port, `SPRING_DATASOURCE_URL` pointed at it) ran the full suite and verified `V16`–`V19`.
+2. **SSE and Spring Security.** An `SseEmitter` finishes with an async dispatch that is authorized again; `JwtAuthFilter` now overrides `shouldNotFilterAsyncDispatch()` to authenticate it from the cookie too.
+3. **Test the real Kafka path.** `spring-kafka-test`'s `@EmbeddedKafka` gave an end-to-end test (outbox → relay → topic → both consumers) without a broker.
+4. **`crypto.randomUUID()` needs a secure context** (HTTPS or localhost); keep that in mind if the app is ever served over plain HTTP on a LAN address.
+
+### Next Steps
+- Officer assignment and market pickers should respect market scope.
+- Shorten a paused SLA on escalation to `HIGH`; check incident dates in the market's time zone.
+- Revert the temporary `apiBaseUrl` (port 8082) in `frontend/src/environments/environment.ts` before committing.

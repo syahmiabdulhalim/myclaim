@@ -25,7 +25,8 @@ public class LedgerController {
     public record LedgerEntryRequest(
         @NotNull TransactionType type,
         @NotNull BigDecimal amount,
-        @Size(max = 500) String note
+        @Size(max = 500) String note,
+        @NotNull UUID idempotencyKey
     ) {}
 
     @GetMapping
@@ -39,6 +40,6 @@ public class LedgerController {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('STAFF', 'MANAGER')")
     public ClaimTransaction post(@PathVariable UUID claimId, @Valid @RequestBody LedgerEntryRequest req, Authentication auth) {
-        return claimService.postTransaction(claimId, req.type(), req.amount(), req.note(), auth);
+        return claimService.postTransaction(claimId, req.type(), req.amount(), req.note(), req.idempotencyKey(), auth);
     }
 }

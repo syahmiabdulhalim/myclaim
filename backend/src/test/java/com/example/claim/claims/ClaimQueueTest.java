@@ -9,6 +9,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Set;
 import java.util.List;
 import java.util.UUID;
 
@@ -56,7 +57,7 @@ class ClaimQueueTest {
     }
 
     private List<String> run(String status, String officer, boolean urgent, boolean high, String sort) {
-        return service.queue(new ClaimQueue(tag.toLowerCase(), status, officer, urgent, high, sort), 0, 25)
+        return service.queue(new ClaimQueue(tag.toLowerCase(), status, officer, urgent, high, sort), Set.of(), 0, 25)
             .getContent().stream().map(c -> c.getClaimNumber().substring(c.getClaimNumber().length() - 1)).toList();
     }
 
@@ -85,8 +86,8 @@ class ClaimQueueTest {
 
     @Test
     void pagesAndTotals() {
-        var first = service.queue(new ClaimQueue(tag, "ALL", null, false, false, "sla"), 0, 3);
-        var second = service.queue(new ClaimQueue(tag, "ALL", null, false, false, "sla"), 1, 3);
+        var first = service.queue(new ClaimQueue(tag, "ALL", null, false, false, "sla"), Set.of(), 0, 3);
+        var second = service.queue(new ClaimQueue(tag, "ALL", null, false, false, "sla"), Set.of(), 1, 3);
         assertEquals(4, first.getTotalElements());
         assertEquals(3, first.getContent().size());
         assertEquals(1, second.getContent().size());
@@ -94,7 +95,7 @@ class ClaimQueueTest {
 
     @Test
     void searchTreatsWildcardsAsText() {
-        assertEquals(0, service.queue(new ClaimQueue("%", "ALL", null, false, false, "sla"), 0, 25).getContent().stream()
+        assertEquals(0, service.queue(new ClaimQueue("%", "ALL", null, false, false, "sla"), Set.of(), 0, 25).getContent().stream()
             .filter(c -> c.getPolicyNumber().startsWith(tag)).count());
     }
 
@@ -102,5 +103,15 @@ class ClaimQueueTest {
     void unknownStatusIsABadRequest() {
         var e = assertThrows(ResponseStatusException.class, () -> new ClaimQueue(null, "NOPE", null, false, false, "sla"));
         assertEquals(400, e.getStatusCode().value());
+    }
+
+    @Test
+    void listKeepsEveryStatusAndNarrowsByMarketAndClaimant() {
+        java.util.function.Function<org.springframework.data.domain.Page<Claim>, Long> ours =
+            page -> page.getContent().stream().filter(c -> c.getPolicyNumber().startsWith(tag)).count();
+        assertEquals(4, ours.apply(service.list("my", "claimant-01", null, Set.of(), "newest", 0, 100)), "settled included, market case-insensitive");
+        assertEquals(0, ours.apply(service.list("SG", "claimant-01", null, Set.of(), "newest", 0, 100)));
+        assertEquals(0, ours.apply(service.list(null, "someone-else", null, Set.of(), "newest", 0, 100)));
+        assertEquals(1, ours.apply(service.list(null, "claimant-01", ClaimStatus.SETTLED, Set.of(), "newest", 0, 100)));
     }
 }

@@ -25,7 +25,7 @@ The system follows a containerized client-server architecture with Flyway-manage
 ## Key Features
 
 * **Phases 1–3 — Core Domain, Workflows & Auditability:**
-  * Multi-market claims (`MY`, `SG`, `TH`, `ID`) and LOB-specific incident fields (`MOTOR` vehicle/workshop details and `PROPERTY` address/damage details).
+  * Multi-market claims (`MY`, `SG`, `TH`, `ID`, `PH`, `AU`, `GM`) and LOB-specific incident fields (`MOTOR` vehicle/workshop details and `PROPERTY` address/damage details).
   * Role-based workflows across **Claimant**, **Staff**, and **Manager** views, including claim assignment, status transitions, Request for Information (`RFI`) replies, and immutable audit trails.
 * **Phase 4.1 — Secure Document & Evidence Handling:**
   * Upload, list, and download endpoints for claim evidence (`claim_documents`).
@@ -47,6 +47,16 @@ The system follows a containerized client-server architecture with Flyway-manage
   * Manager Users page (`/manager/users`).
   * Public status check (`/status`, `POST /api/v1/public/claim-status`): claim number and policy number must both match, the answer is the stage and dates only, limited to 10 checks a minute per IP.
   * Skeleton, load error and offline states; GaMaWorks Insurance brand.
+
+* **Phase 6 — Sessions, mail, scanning and operations:**
+  * Sign-in sets two HttpOnly, `SameSite=Strict` cookies: a 15-minute access token and a 7-day refresh token (`V12`) that rotates on every use. A refresh token used twice more than 30 seconds apart signs that user out everywhere. Disabling an account or resetting its password ends its sessions.
+  * Sign-in is limited to 10 wrong passwords a minute per IP and per account.
+  * Forgot and reset password (`/forgot-password`, `V13`): a single-use link valid for 30 minutes, e-mailed to the address on the account. The form answers the same whether or not the account exists.
+  * The claimant is e-mailed each time their claim changes status, after the change is saved.
+  * Uploads are scanned by ClamAV before they are stored (`app.clamav.host`). Set `app.clamav.required=true` in production to refuse uploads while the scanner is down.
+  * Rate limits are counted in PostgreSQL (`V14`), so every backend instance shares one count.
+  * Health (`/actuator/health`, with liveness and readiness) and Prometheus metrics (`/actuator/prometheus`) on the management port 8091, which is not published.
+  * Gambia market (`GM`, dalasi, `V15`).
 
 ---
 
@@ -83,6 +93,11 @@ docker compose up --build -d
 | Web app | http://localhost:4200 |
 | API | http://localhost:8081/api/v1 |
 | PostgreSQL | localhost:5432 (`myclaim` / `postgres` / `password`) |
+| Mailpit (e-mails the app sends) | http://localhost:8025 |
+
+To scan uploads for viruses, start ClamAV as well: `docker compose --profile scan up -d`. It needs about 1 GB of memory, and its first start takes a few minutes to download signatures. Without it, uploads are stored unscanned and a warning is logged.
+
+In production also set `APP_COOKIES_SECURE=true` (HTTPS only), `APP_JWT_SECRET`, `APP_CLAMAV_REQUIRED=true`, and `SPRING_MAIL_*` for your mail server.
 
 Flyway applies every migration on start. **Back up an existing database before pulling new migrations**: they change data in place and are not rolled back.
 
@@ -102,4 +117,4 @@ The public status limit (10 checks a minute) counts per caller IP, taken from th
 
 * **Local Docker Desktop:** every caller reaches the containers as the Docker gateway (`172.17.0.1`, checked on 2026-12-21), so everyone on that machine shares one quota. Harmless for development; nothing to change.
 * **Production behind a load balancer or reverse proxy:** set `SERVER_FORWARD_HEADERS_STRATEGY=native` on the backend so the client address from `X-Forwarded-For` is counted. Set it only when a proxy you control is the sole way in: Tomcat trusts that header from private addresses (10.x, 172.16–31.x, 192.168.x), so without a proxy in front a caller could forge it and dodge the limit.
-* **More than one backend instance:** each counts on its own and a restart forgets. Move the limit to the gateway or a shared store such as Redis.
+* **More than one backend instance:** the counts are kept in PostgreSQL, so every instance shares them and a restart forgets nothing.

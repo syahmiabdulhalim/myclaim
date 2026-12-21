@@ -61,6 +61,7 @@ export class AboutComponent {
     { code: 'TH', name: 'Thailand', currency: 'THB' },
     { code: 'ID', name: 'Indonesia', currency: 'IDR' },
     { code: 'PH', name: 'Philippines', currency: 'PHP' },
+    { code: 'GM', name: 'Gambia', currency: 'GMD' },
   ];
 
   readonly stack = [
@@ -70,15 +71,5 @@ export class AboutComponent {
     { part: 'Run', tech: 'Docker Compose, or each part on its own' },
   ];
 
-  readonly accounts = [
-    { user: 'claimant-01', role: 'Claimant' },
-    { user: 'staff-01', role: 'Staff' },
-    { user: 'manager-01', role: 'Manager' },
-  ];
 
-  readonly policies = [
-    { no: 'POL-MY-1001', what: 'Malaysia, Motor, in force to 2027' },
-    { no: 'POL-SG-2001', what: 'Singapore, Property, in force to 2027' },
-    { no: 'POL-MY-0999', what: 'Malaysia, Motor, expired: shows a rejected filing' },
-  ];
 }

@@ -122,6 +122,13 @@
   .meta { font-size: var(--text-sm); color: var(--color-muted); }
 
   /* Surfaces: one radius, hairline rules, raised by a soft ink shadow so cards read as lifted off the ground */
+  .modal { width: min(36rem, calc(100% - 2 * var(--space-md))); max-height: calc(100dvh - 2 * var(--space-lg)); margin: auto; padding: 0; border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-paper); color: var(--color-ink); box-shadow: var(--shadow-pop); }
+  .modal::backdrop { background: var(--color-scrim); }
+  .modal[open] { animation: modal-in var(--dur-short) var(--ease-out); }
+  .modal-body { padding: var(--space-lg); display: grid; gap: var(--space-md); }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
+  @keyframes modal-in { from { opacity: 0; transform: translateY(8px); } }
+  @media (prefers-reduced-motion: reduce) { .modal[open] { animation: none; } }
   .panel { background: var(--color-paper); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
   .inset { background: var(--color-paper-2); border-radius: var(--radius-control); }
 

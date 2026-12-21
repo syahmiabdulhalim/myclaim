@@ -10,6 +10,7 @@ import com.example.claim.ledger.TransactionType;
 import com.example.claim.policies.Policy;
 import com.example.claim.policies.PolicyRepository;
 import com.example.claim.reference.MarketRepository;
+import com.example.claim.users.MarketScope;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -23,6 +24,7 @@ import java.time.OffsetDateTime;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -35,6 +37,7 @@ public class ClaimService {
     private final AuditService auditService;
     private final PolicyRepository policyRepository;
     private final LedgerService ledgerService;
+    private final MarketScope marketScope;
 
     @Transactional
     public Claim createClaim(CreateClaimRequest request, Authentication auth) {
@@ -48,6 +51,9 @@ public class ClaimService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid line of business: " + lobCode);
         }
 
+        if (!MarketScope.allows(marketScope.of(auth), marketCode)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not work in market " + marketCode);
+        }
         // Claimants can only file for themselves; staff/managers may file on a claimant's behalf.
         String claimantId = isClaimant(auth) ? auth.getName() : request.claimantId();
         validateCoverage(request.policyNumber().trim(), claimantId, marketCode, lobCode, request.incidentDate());
@@ -71,14 +77,13 @@ public class ClaimService {
     }
 
     @Transactional(readOnly = true)
-    public List<Claim> getClaims(String marketCode, String status, String assignedOfficerId, String claimantId) {
-        ClaimStatus parsedStatus = (status != null && !status.isBlank()) ? parseStatus(status) : null;
-        return claimRepository.findFiltered(marketCode, parsedStatus, assignedOfficerId, claimantId);
+    public org.springframework.data.domain.Page<Claim> queue(ClaimQueue filter, Set<String> markets, int page, int size) {
+        return claimRepository.findAll(filter.where(java.time.Instant.now()).and(inMarkets(markets)), filter.page(page, size));
     }
 
-    @Transactional(readOnly = true)
-    public org.springframework.data.domain.Page<Claim> queue(ClaimQueue filter, int page, int size) {
-        return claimRepository.findAll(filter.where(java.time.Instant.now()), filter.page(page, size));
+    /** Empty = no limit, as in MarketScope. */
+    static org.springframework.data.jpa.domain.Specification<Claim> inMarkets(Set<String> markets) {
+        return (root, q, cb) -> markets.isEmpty() ? cb.conjunction() : root.get("marketCode").in(markets);
     }
 
     @Transactional(readOnly = true)
@@ -87,10 +92,11 @@ public class ClaimService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Claim not found: " + id));
     }
 
-    /** Loads a claim the caller may see: claimants only their own (404 otherwise, so ids don't leak). */
+    /** Loads a claim the caller may see: claimants only their own, staff only their markets (404 otherwise, so ids don't leak). */
     public Claim getClaimForUser(UUID id, Authentication auth) {
         Claim claim = getClaimById(id);
-        if (isClaimant(auth) && !claim.getClaimantId().equals(auth.getName())) {
+        if (isClaimant(auth) ? !claim.getClaimantId().equals(auth.getName())
+                             : !MarketScope.allows(marketScope.of(auth), claim.getMarketCode())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Claim not found: " + id);
         }
         return claim;
@@ -100,22 +106,27 @@ public class ClaimService {
         return auth.getAuthorities().stream().anyMatch(a -> "ROLE_CLAIMANT".equals(a.getAuthority()));
     }
 
+    /**
+     * One page of claims for the manager overview and the claimant's own list: every status, narrowed by market
+     * and claimant, in the database. Claimants are scoped to themselves by the controller.
+     */
     @Transactional(readOnly = true)
-    public List<Claim> getClaims(String marketCode, String claimantId, ClaimStatus status) {
-        return claimRepository.findAll().stream()
-            .filter(c -> marketCode == null || marketCode.isBlank() || marketCode.equalsIgnoreCase(c.getMarketCode()))
-            .filter(c -> claimantId == null || claimantId.isBlank() || claimantId.equals(c.getClaimantId()))
-            .filter(c -> status == null || status == c.getStatus())
-            .sorted(java.util.Comparator.comparing(
-                Claim::getSlaDueAt,
-                java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())
-            ))
-            .toList();
+    public org.springframework.data.domain.Page<Claim> list(String marketCode, String claimantId, ClaimStatus status,
+                                                            Set<String> markets, String sort, int page, int size) {
+        ClaimQueue filter = new ClaimQueue(null, status == null ? "ALL" : status.name(), null, false, false, sort);
+        org.springframework.data.jpa.domain.Specification<Claim> where = filter.where(java.time.Instant.now()).and(inMarkets(markets));
+        if (marketCode != null && !marketCode.isBlank()) {
+            where = where.and((root, q, cb) -> cb.equal(cb.upper(root.get("marketCode")), marketCode.trim().toUpperCase()));
+        }
+        if (claimantId != null && !claimantId.isBlank()) {
+            where = where.and((root, q, cb) -> cb.equal(root.get("claimantId"), claimantId));
+        }
+        return claimRepository.findAll(where, filter.page(page, size));
     }
 
     @Transactional
     public Claim assignClaim(UUID id, String officerId, Authentication auth) {
-        Claim claim = getClaimById(id);
+        Claim claim = getClaimForUser(id, auth);
         ClaimStatus fromStatus = claim.getStatus();
         validateTransition(fromStatus, ClaimStatus.ASSIGNED);
 
@@ -128,7 +139,7 @@ public class ClaimService {
 
     @Transactional
     public Claim updateClaim(UUID id, UpdateClaimRequest request, Authentication auth) {
-        Claim claim = getClaimById(id);
+        Claim claim = getClaimForUser(id, auth);
         ClaimStatus fromStatus = claim.getStatus();
 
         if (request.status() != null && !request.status().isBlank()) {
@@ -147,9 +158,10 @@ public class ClaimService {
 
     /** Reserve and payment changes go only through the ledger, never by overwriting the claim's totals. */
     @Transactional
-    public ClaimTransaction postTransaction(UUID id, TransactionType type, BigDecimal amount, String note, Authentication auth) {
-        Claim claim = getClaimById(id);
-        ClaimTransaction tx = ledgerService.post(claim, type, amount, note, auth.getName());
+    public ClaimTransaction postTransaction(UUID id, TransactionType type, BigDecimal amount, String note,
+                                            UUID idempotencyKey, Authentication auth) {
+        Claim claim = getClaimForUser(id, auth);
+        ClaimTransaction tx = ledgerService.post(claim, type, amount, note, idempotencyKey, auth.getName());
         if (type == TransactionType.RESERVE) {
             applyTriage(claim, claim.getCreatedAt());
         }
@@ -235,7 +247,6 @@ public class ClaimService {
             case SUBMITTED -> 24;
             case ASSIGNED -> 48;
             case IN_REVIEW -> 72;
-            case PENDING_INFO -> 120;
             case APPROVED -> 48;
             default -> 72;
         };

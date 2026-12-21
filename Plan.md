@@ -3,7 +3,7 @@
 A modular monolith claims management system built with Spring Boot and Angular, designed with dynamic database-driven configuration for multi-market support.
 
 ## Tech Stack
-- **Backend:** Java 21, Spring Boot, Spring Data JPA, Flyway, PostgreSQL (Docker)
+- **Backend:** Java 21, Spring Boot, Spring Data JPA, Flyway, PostgreSQL (Docker), Apache Kafka (claim events)
 - **Frontend:** Angular (Standalone Components, Signals)
 
 ## Phase 1: Core Foundation (Completed)
@@ -31,3 +31,25 @@ A modular monolith claims management system built with Spring Boot and Angular, 
 - [x] **4.2 Multi-Currency & FX Conversion:** Market-level currency codes (`MYR`, `SGD`, `THB`, `IDR`) with `fx_rate_to_usd` normalization in `AnalyticsController`, plus USD-normalized Reserve and Settled KPI cards in `ManagerComponent`.
 - [x] **4.3 SLA & Escalation Tracker:** Flyway `V6__sla_tracking.sql`, automated `sla_due_at` and `priority` calculation in `ClaimService`, urgency-first queue sorting, red/amber/emerald SLA badges in Staff & Manager tables, and an **Overdue SLA** KPI card.
 - [x] **4.4 Database User Management:** Flyway `V7__users_table.sql`, `AppUser` entity, `UserSeeder` with `BCryptPasswordEncoder`, and database-backed JWT authentication in `AuthController`.
+
+## Phase 5: Hardening & Claims Operations (Completed)
+- [x] **5.1 Policies & Coverage Check:** Flyway `V9__policies.sql`; a claim is accepted only if the policy belongs to the claimant, matches the market and line of business, and covers the incident date.
+- [x] **5.2 Reserve & Payment Ledger:** Flyway `V10__claim_ledger.sql`, an append-only `claim_transactions` table (enforced by a DB trigger) whose rows drive the claim's reserve and settled totals. Payments only on `APPROVED` claims, never above the outstanding reserve or the sum insured.
+- [x] **5.3 Rule-Based Triage:** Flyway `V11__triage_score.sql`, a `Triage` score with readable reasons; `HIGH` priority shortens the SLA.
+- [x] **5.4 Session Security:** HttpOnly cookie sessions with short access tokens and hashed refresh tokens (`V12`), password reset by e-mail link (`V13`), and DB-backed rate limiting on failed logins and the public status check (`V14`).
+- [x] **5.5 Claimant Notifications & Public Status:** E-mail on every status change (Mailpit locally) and a public claim status page (`/status`) by claim number and policy number.
+- [x] **5.6 Upload Virus Scanning:** ClamAV `INSTREAM` scan before a file is stored (`docker compose --profile scan`).
+- [x] **5.7 Operations:** Actuator health/readiness and Prometheus metrics on a separate management port, structured (ECS) JSON logs, and a Manager-only User Directory (`/manager/users`).
+
+## Phase 6: Brainstorm Pain Points (Completed)
+- [x] **6.1 SLA Pause during RFI:** Flyway `V16__sla_pause_on_rfi.sql`; `PENDING_INFO` stops the SLA clock and the claimant's reply resumes it with the time that was left.
+- [x] **6.2 Payment Idempotency Keys:** Flyway `V17__ledger_idempotency_key.sql`; each reserve/payment entry carries a client key, so a retried request returns the original entry instead of posting money twice.
+- [x] **6.3 Market Scoping:** Flyway `V18__user_market_scope.sql`; staff and managers see only the markets set on their account (empty = every market), enforced on the queue, claim file, actions and KPIs, and editable from the User Directory.
+- [x] **6.4 Kafka Claim Events:** Flyway `V19__claim_event_outbox.sql`; a transactional outbox feeds the `claim-events` topic, consumed by the claimant e-mailer and by a live (SSE) manager dashboard filtered by market.
+
+## Next Up
+- [ ] Block assigning a claim to an officer who does not work in its market.
+- [ ] Show only the caller's markets in the dashboard and new-claim market pickers.
+- [ ] Shorten a paused SLA if the claim is escalated to `HIGH` while waiting on the claimant.
+- [ ] Check incident dates in the market's time zone (`ClaimService.validateCoverage` allows one day ahead for now).
+- [ ] Make e-mails exactly-once (Kafka delivery is at-least-once, so a rare duplicate e-mail is possible).

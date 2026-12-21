@@ -21,13 +21,19 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
 
+    // The dashboard stream ends in an async dispatch, which is authorized again: authenticate it from the cookie too.
+    @Override
+    protected boolean shouldNotFilterAsyncDispatch() {
+        return false;
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
         throws ServletException, IOException {
 
-        String header = request.getHeader("Authorization");
-        if (header != null && header.startsWith("Bearer ")) {
-            String token = header.substring(7);
+        // The access token arrives only as an HttpOnly cookie; page scripts never see it.
+        String token = AuthCookies.read(request, AuthCookies.ACCESS).orElse(null);
+        if (token != null) {
             try {
                 Claims claims = jwtService.parseToken(token);
                 String username = claims.getSubject();
