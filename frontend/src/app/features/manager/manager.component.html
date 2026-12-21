@@ -46,6 +46,19 @@
         <p class="meta mt-1.5">{{ paidShare(s) | percent:'1.0-1' }} paid out, in USD</p>
       </div>
     </div>
+  } @else if (summaryError()) {
+    <div class="panel p-4 flex flex-wrap items-center justify-between gap-3" role="alert">
+      <p class="text-ink-2">Could not load the figures. Check your connection</p>
+      <button type="button" (click)="loadSummary()" class="btn btn-sm">Try again</button>
+    </div>
+  } @else {
+    <div class="grid grid-cols-3 md:grid-cols-5 gap-4" aria-busy="true">
+      <p class="sr-only" role="status">Loading figures…</p>
+      @for (i of [0, 1, 2]; track i) {
+        <div class="panel p-4 space-y-3"><span class="skeleton" style="width: 50%"></span><span class="skeleton skeleton-lg" style="width: 40%"></span></div>
+      }
+      <div class="panel p-4 space-y-3 col-span-3 md:col-span-2"><span class="skeleton" style="width: 35%"></span><span class="skeleton skeleton-lg" style="width: 55%"></span><span class="skeleton"></span></div>
+    </div>
   }
 
   <app-table-card>

@@ -46,6 +46,25 @@ public class ClaimController {
         return claimService.updateClaim(id, request, auth);
     }
 
+    public record QueuePage(List<Claim> items, long total, int page, int size) {}
+
+    /** The staff queue: filtered, sorted and paged in the database, so it holds up past a few hundred claims. */
+    @GetMapping("/queue")
+    @PreAuthorize("hasAnyRole('STAFF', 'MANAGER')")
+    public QueuePage queue(
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "OPEN") String status,
+            @RequestParam(defaultValue = "false") boolean mine,
+            @RequestParam(defaultValue = "false") boolean urgent,
+            @RequestParam(defaultValue = "false") boolean high,
+            @RequestParam(defaultValue = "sla") String sort,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "25") int size,
+            Authentication auth) {
+        var result = claimService.queue(new ClaimQueue(q, status, mine ? auth.getName() : null, urgent, high, sort), page, size);
+        return new QueuePage(result.getContent(), result.getTotalElements(), result.getNumber(), result.getSize());
+    }
+
     @GetMapping
     @PreAuthorize("hasAnyRole('CLAIMANT', 'STAFF', 'MANAGER')")
     public List<Claim> getClaims(

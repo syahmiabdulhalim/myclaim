@@ -77,6 +77,11 @@ public class ClaimService {
     }
 
     @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<Claim> queue(ClaimQueue filter, int page, int size) {
+        return claimRepository.findAll(filter.where(java.time.Instant.now()), filter.page(page, size));
+    }
+
+    @Transactional(readOnly = true)
     public Claim getClaimById(UUID id) {
         return claimRepository.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Claim not found: " + id));

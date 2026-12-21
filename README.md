@@ -1,8 +1,8 @@
-# APAC Claims Platform
+# GaMaWorks Insurance claims
 
-[![APAC Claims Platform CI](https://github.com/syahmiabdulhalim/myclaim/actions/workflows/ci.yml/badge.svg)](https://github.com/syahmiabdulhalim/myclaim/actions/workflows/ci.yml)
+[![GaMaWorks Insurance claims CI](https://github.com/syahmiabdulhalim/myclaim/actions/workflows/ci.yml/badge.svg)](https://github.com/syahmiabdulhalim/myclaim/actions/workflows/ci.yml)
 
-A full-stack enterprise insurance claims management platform built for multi-market Asia-Pacific operations (`MY`, `SG`, `TH`, `ID`) across **Motor** and **Property** lines of business. Engineered with **Spring Boot 3 / Java 21**, **Angular 17+ (standalone)**, **PostgreSQL 16**, **Docker Compose**, and **GitHub Actions CI**.
+A full-stack enterprise insurance claims management platform built for multi-market Asia-Pacific operations (`MY`, `SG`, `TH`, `ID`) across **Motor** and **Property** lines of business. Engineered with **Spring Boot 4 / Java 21**, **Angular 22 (standalone, signals)**, **PostgreSQL 16**, **Docker Compose**, and **GitHub Actions CI**.
 
 ---
 
@@ -11,18 +11,18 @@ A full-stack enterprise insurance claims management platform built for multi-mar
 ### Architecture Overview
 The system follows a containerized client-server architecture with Flyway-managed schema migrations, role-aware REST endpoints, and an Angular single-page frontend:
 
-* **Backend API (`backend/`):** Monolithic Spring Boot 3 service using Spring Security + JWT, Spring Data JPA / Hibernate, Flyway migrations (`V1`–`V7`), multi-layer document validation, FX normalization, and SLA calculation.
-* **Frontend SPA (`frontend/`):** Angular 17+ standalone components styled with Tailwind CSS, serving role-tailored views for Claimants, Claims Staff, and Managers behind Nginx in production containers.
+* **Backend API (`backend/`):** Monolithic Spring Boot 4 service using Spring Security + JWT, Spring Data JPA / Hibernate, Flyway migrations (`V1`–`V11`), multi-layer document validation, FX normalization, and SLA calculation.
+* **Frontend SPA (`frontend/`):** Angular 22 standalone components styled with Tailwind CSS 4, serving role-tailored views for Claimants, Claims Staff, and Managers behind Nginx in production containers.
 * **Database & Runtime (`docker-compose.yml`):** Orchestrates `postgres:16-alpine`, `backend`, and `frontend` with healthchecks and persistent volumes.
 
 ### Tech Stack
-* **Backend:** Java 21, Spring Boot 3, Spring Security (JWT & `@PreAuthorize`), Spring Data JPA / Hibernate, Flyway, JUnit 5, Mockito
-* **Frontend:** Angular 17+ (Standalone Components, Signals), TypeScript, Tailwind CSS, Nginx
+* **Backend:** Java 21, Spring Boot 4, Spring Security (JWT & `@PreAuthorize`), Spring Data JPA / Hibernate, Flyway, JUnit 5, Mockito
+* **Frontend:** Angular 22 (Standalone Components, Signals), TypeScript, Tailwind CSS 4, Nginx
 * **Database & Infrastructure:** PostgreSQL 16 (Alpine), Docker & Docker Compose, GitHub Actions CI
 
 ---
 
-## Key Features Across Phases 1–4
+## Key Features
 
 * **Phases 1–3 — Core Domain, Workflows & Auditability:**
   * Multi-market claims (`MY`, `SG`, `TH`, `ID`) and LOB-specific incident fields (`MOTOR` vehicle/workshop details and `PROPERTY` address/damage details).
@@ -39,6 +39,14 @@ The system follows a containerized client-server architecture with Flyway-manage
 * **Phase 4.4 — Database User Management & Admin Controls:**
   * PostgreSQL `users` table (`V7__users_table.sql`), `AppUser` entity, `UserSeeder`, and `BCryptPasswordEncoder` authentication in `AuthController`.
   * Manager-only User Directory (`GET /api/v1/users`), account creation (`POST /api/v1/users`), enable/disable status toggling (`PATCH /api/v1/users/{id}/toggle-enabled`), and self-lockout protection.
+
+* **Phase 5 — Claim file, money and the public:**
+  * One claim file page (`/claims/:id`) shared by claimant, staff and manager, each seeing what their role allows.
+  * Policy coverage check on filing (`V9`), an append-only reserve and payment ledger (`V10`): a claim cannot be approved without a reserve or settled without a payment.
+  * Triage score and reasons on every claim (`V11`), and a queue with server-side search, filters, sort and pages.
+  * Manager Users page (`/manager/users`).
+  * Public status check (`/status`, `POST /api/v1/public/claim-status`): claim number and policy number must both match, the answer is the stage and dates only, limited to 10 checks a minute per IP.
+  * Skeleton, load error and offline states; GaMaWorks Insurance brand.
 
 ---
 
@@ -64,8 +72,34 @@ Demo policies for `claimant-01` (seeded by `V9__policies.sql`). A claim is accep
 
 ## Quick Start with Docker Compose
 
-1. **Clone and start all services:**
-   ```bash
-   git clone [https://github.com/](https://github.com/)syahmiabdulhalim/myclaim.git
-   cd <your-repo-name>
-   docker compose up --build -d
+```bash
+git clone https://github.com/syahmiabdulhalim/myclaim.git
+cd myclaim
+docker compose up --build -d
+```
+
+| Service | URL |
+| :--- | :--- |
+| Web app | http://localhost:4200 |
+| API | http://localhost:8081/api/v1 |
+| PostgreSQL | localhost:5432 (`myclaim` / `postgres` / `password`) |
+
+Flyway applies every migration on start. **Back up an existing database before pulling new migrations**: they change data in place and are not rolled back.
+
+## Tests
+
+```bash
+cd backend && ./mvnw test                 # unit and integration tests (integration needs PostgreSQL)
+cd frontend && npx ng test --watch=false  # frontend unit tests
+cd frontend/e2e && npm install && npm run e2e   # browser tests against a running app, see frontend/e2e/README.md
+```
+
+The e2e tests write claims, payments and users. Run them against a scratch database, never one you want to keep. CI runs all three on every pull request.
+
+## Behind a proxy
+
+The public status limit (10 checks a minute) counts per caller IP, taken from the connection itself.
+
+* **Local Docker Desktop:** every caller reaches the containers as the Docker gateway (`172.17.0.1`, checked on 2026-12-21), so everyone on that machine shares one quota. Harmless for development; nothing to change.
+* **Production behind a load balancer or reverse proxy:** set `SERVER_FORWARD_HEADERS_STRATEGY=native` on the backend so the client address from `X-Forwarded-For` is counted. Set it only when a proxy you control is the sole way in: Tomcat trusts that header from private addresses (10.x, 172.16–31.x, 192.168.x), so without a proxy in front a caller could forge it and dodge the limit.
+* **More than one backend instance:** each counts on its own and a restart forgets. Move the limit to the gateway or a shared store such as Redis.

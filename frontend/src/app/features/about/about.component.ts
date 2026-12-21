@@ -1,5 +1,6 @@
 import { Component, ElementRef, afterNextRender, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AuthService } from '../../core/services/auth.service';
 
 /** The project's front page: what the platform does, for whom, and how a claim moves. Every fact here comes from the code. */
 @Component({
@@ -9,6 +10,13 @@ import { RouterLink } from '@angular/router';
   templateUrl: './about.component.html'
 })
 export class AboutComponent {
+  auth = inject(AuthService);
+  /** Signed in, the call to action is the way back to work, not a second sign-in. */
+  home() {
+    return ({ CLAIMANT: { link: '/claimant', label: 'Go to my claims' }, STAFF: { link: '/staff', label: 'Go to the claims queue' },
+      MANAGER: { link: '/manager', label: 'Go to the overview' } } as Record<string, { link: string; label: string }>)[this.auth.role() ?? ''];
+  }
+
   constructor() {
     const host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
     // Sections below the first screen rise in once, as they are scrolled to. Without the observer, or with

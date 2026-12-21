@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { AnalyticsSummary, Claim, ClaimAuditLog, ClaimTransaction, ClaimDocument, CreateUserRequest, InformationRequest, LineOfBusiness, Market, PublicClaimStatus, UserSummary } from '../models/claim.model';
+import { AnalyticsSummary, Claim, ClaimAuditLog, ClaimTransaction, ClaimDocument, CreateUserRequest, InformationRequest, LineOfBusiness, Market, PublicClaimStatus, QueuePage, UserSummary } from '../models/claim.model';
 @Injectable({ providedIn: 'root' })
 export class ClaimService {
   private http = inject(HttpClient);
@@ -88,5 +88,8 @@ export class ClaimService {
   }
   checkStatus(claimNumber: string, policyNumber: string): Observable<PublicClaimStatus> {
     return this.http.post<PublicClaimStatus>(`${this.baseUrl}/public/claim-status`, { claimNumber, policyNumber });
+  }
+  getQueue(params: Record<string, string>): Observable<QueuePage> {
+    return this.http.get<QueuePage>(`${this.baseUrl}/claims/queue`, { params });
   }
 }

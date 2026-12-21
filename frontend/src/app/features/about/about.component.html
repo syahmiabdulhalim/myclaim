@@ -4,7 +4,11 @@
       <h1 class="about-head rise" style="--i: 0">Insurance claims from filing to settlement, in five APAC markets</h1>
       <p class="about-lede rise" style="--i: 1">One place for claimants, claims officers and managers, with the policy, the money and the deadline checked at every step</p>
       <div class="flex flex-wrap gap-3 pt-2 rise" style="--i: 2">
-        <a routerLink="/login" class="btn btn-primary">Sign in</a>
+        @if (auth.isLoggedIn() && home(); as h) {
+          <a [routerLink]="h.link" class="btn btn-primary">{{ h.label }}</a>
+        } @else {
+          <a routerLink="/login" class="btn btn-primary">Sign in</a>
+        }
         <a routerLink="/status" class="btn btn-quiet">Check a claim's status</a>
       </div>
     </div>
@@ -86,7 +90,11 @@
           <li class="flex justify-between gap-4"><code class="about-code">{{ a.user }}</code><span class="text-ink-2">{{ a.role }}</span></li>
         }
       </ul>
-      <a routerLink="/login" class="btn btn-primary">Sign in</a>
+      @if (auth.isLoggedIn() && home(); as h) {
+          <a [routerLink]="h.link" class="btn btn-primary">{{ h.label }}</a>
+        } @else {
+          <a routerLink="/login" class="btn btn-primary">Sign in</a>
+        }
     </div>
     <div class="space-y-3">
       <h3 class="panel-title">Policies to file against</h3>

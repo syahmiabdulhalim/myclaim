@@ -18,22 +18,32 @@ let fails = 0; const log = (ok, m) => { if (!ok) fails++; console.log((ok ? 'PAS
   const rows = () => p.evaluate(() => [...document.querySelectorAll('tbody tr')].filter(r => r.querySelector('a.id')).length);
 
   await login('staff-01'); await p.goto(WEB + '/staff', { waitUntil: 'networkidle0' }); await sleep(400);
-  const total = +(await count()).split(' of ')[1].split(' ')[0];
-  log((await rows()) < total, 'default view hides closed claims: ' + await count());
-  await p.select('select[aria-label=Status]', 'ALL'); await sleep(200);
-  log((await rows()) === total, 'All claims shows every claim: ' + await count());
-  await p.click('button[aria-pressed]'); await sleep(200); // Assigned to me
+  // The server filters, after a 200ms pause for typing: give each change time to come back.
+  const settle = () => sleep(800);
+  const n = async () => +(await count()).split(' ')[0];
+  const open = await n();
+  await p.select('select[aria-label=Status]', 'ALL'); await settle();
+  const all = await n();
+  log(open < all, `default view hides closed claims: ${open} open of ${all}`);
+  log((await rows()) === Math.min(all, 25), 'All claims shows the first page of every claim: ' + await count());
+  if (all > 25) {
+    const next = await p.evaluateHandle(() => [...document.querySelectorAll('nav button')].find(x => x.textContent.trim() === 'Next'));
+    await next.asElement().click(); await settle();
+    const range = await p.evaluate(() => document.querySelector('nav[aria-label="Queue pages"] .meta').textContent.trim());
+    log(range.startsWith('26–'), 'Next shows the second page: ' + range);
+  }
+  await p.click('button[aria-pressed]'); await settle(); // Assigned to me
   const mine = await p.evaluate(() => [...document.querySelectorAll('tbody tr')].every(r => !r.querySelector('a.id') || r.textContent.includes('staff-01')));
-  log(mine, 'Assigned to me keeps only staff-01 rows: ' + await count());
-  await p.type('input[type=search]', 'zzz-nothing'); await sleep(200);
+  log(mine && (await n()) <= all, 'Assigned to me keeps only staff-01 rows and starts on page 1: ' + await count());
+  await p.type('input[type=search]', 'zzz-nothing'); await settle();
   log(/No claims match/.test(await p.evaluate(() => document.body.innerText)), 'no match shows a clear-filters empty state');
   await p.screenshot({ path: `${out}/queue-empty-filter.png` });
   const clear = await p.evaluateHandle(() => [...document.querySelectorAll('button')].find(x => x.textContent.trim() === 'Clear filters'));
-  await clear.asElement().click(); await sleep(300);
-  log(/^\d+ of \d+ claims$/.test(await count()) && !(await p.$('input[type=search]').then(i => i.evaluate(e => e.value))), 'Clear filters resets');
+  await clear.asElement().click(); await settle();
+  log((await n()) === open && !(await p.$('input[type=search]').then(i => i.evaluate(e => e.value))), 'Clear filters resets: ' + await count());
 
   // Filters survive opening a claim and coming back
-  await p.select('select[aria-label="Sort by"]', 'triage'); await sleep(200);
+  await p.select('select[aria-label="Sort by"]', 'triage'); await settle();
   await p.click('tbody a.id'); await p.waitForSelector('.file-number'); await sleep(400);
   const lit = await p.evaluate(() => document.querySelector('.side-link.is-active')?.textContent.trim());
   log(lit === 'Claims queue', 'side bar keeps Claims queue lit on a claim file');
