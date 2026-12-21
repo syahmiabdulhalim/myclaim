@@ -1,10 +1,11 @@
-const { WEB, API_ROOT, OUT, BUILT_API, toApi, rewrite } = require('./env.cjs');
+const { WEB, API_ROOT, OUT, BUILT_API, toApi, rewrite, seedClaims } = require('./env.cjs');
 // Queue filters, side bar highlight on a claim file, icon tooltips, and screenshots of the new components.
 const puppeteer = require('puppeteer');
 const out = OUT;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let fails = 0; const log = (ok, m) => { if (!ok) fails++; console.log((ok ? 'PASS ' : 'FAIL ') + m); };
 (async () => {
+  await seedClaims(); // open claims of our own, so a fresh database passes too
   const b = await puppeteer.launch({ headless: true, args: ['--no-sandbox'] }); const p = await b.newPage();
   await p.setViewport({ width: 1440, height: 900 });
   await p.setRequestInterception(true);
