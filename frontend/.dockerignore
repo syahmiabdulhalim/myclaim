@@ -1,0 +1,6 @@
+# Host-built deps break the Alpine image (native binaries differ); npm ci installs fresh ones.
+node_modules
+dist
+.angular
+**/*:Zone.Identifier
+e2e

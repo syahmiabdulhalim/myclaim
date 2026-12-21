@@ -3,9 +3,11 @@ package com.example.claim.rfi;
 import com.example.claim.audit.AuditService;
 import com.example.claim.claims.Claim;
 import com.example.claim.claims.ClaimRepository;
+import com.example.claim.claims.ClaimService;
 import com.example.claim.claims.ClaimStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -21,9 +23,11 @@ public class RfiService {
     private final InformationRequestRepository rfiRepository;
     private final ClaimRepository claimRepository;
     private final AuditService auditService;
+    private final ClaimService claimService;
 
     @Transactional(readOnly = true)
-    public List<InformationRequest> getByClaimId(UUID claimId) {
+    public List<InformationRequest> getByClaimId(UUID claimId, Authentication auth) {
+        claimService.getClaimForUser(claimId, auth);
         return rfiRepository.findByClaimIdOrderByCreatedAtDesc(claimId);
     }
 
@@ -53,9 +57,10 @@ public class RfiService {
     }
 
     @Transactional
-    public InformationRequest respondRfi(UUID rfiId, String response) {
+    public InformationRequest respondRfi(UUID rfiId, String response, Authentication auth) {
         InformationRequest rfi = rfiRepository.findById(rfiId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "RFI not found"));
+        Claim claim = claimService.getClaimForUser(rfi.getClaimId(), auth);
 
         if (!"OPEN".equals(rfi.getStatus())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "RFI already responded");
@@ -66,12 +71,11 @@ public class RfiService {
         rfi.setRespondedAt(OffsetDateTime.now());
         rfiRepository.save(rfi);
 
-        Claim claim = claimRepository.findById(rfi.getClaimId())
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Claim not found"));
-
         if (claim.getStatus().canTransitionTo(ClaimStatus.IN_REVIEW)) {
             claim.setStatus(ClaimStatus.IN_REVIEW);
             claimRepository.save(claim);
+            // The reply is what moves the claim back, so it belongs in the claim's history.
+            auditService.log(claim.getId(), "RFI_RESPONDED", auth.getName(), "PENDING_INFO", "IN_REVIEW", response);
         }
 
         return rfi;

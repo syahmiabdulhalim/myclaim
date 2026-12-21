@@ -1,0 +1,13 @@
+{
+  "scanned": "2026-12-21",
+  "findings": {
+    "fonts": "none declared; browser default sans via Tailwind preflight (frontend/src/index.html has no font link)",
+    "palette": "Tailwind v4 stock slate/blue/emerald/amber/red utilities inline in templates; no :root tokens (frontend/src/styles.css:2 is only @import \"tailwindcss\")",
+    "motion": "none (no animation library in frontend/package.json)",
+    "spacing": "Tailwind v4 default scale, no config file",
+    "framework": "Angular 22 standalone components, inline templates, Tailwind 4 via @tailwindcss/postcss"
+  },
+  "screens": ["/login (LoginComponent)", "/claimant (ClaimantComponent)", "/staff (StaffComponent)", "/manager (ManagerComponent)", "shell: App nav in app.ts"],
+  "preserve": ["every route, guard, handler, ngModel binding, name attribute, signal and service call", "all copy except lines a gate names"],
+  "introduce": ["tokens.css + base.css", "type scale for app screens", "states per data region", "one accent"]
+}

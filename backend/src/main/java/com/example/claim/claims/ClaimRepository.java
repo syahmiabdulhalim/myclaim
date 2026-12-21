@@ -4,7 +4,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface ClaimRepository extends JpaRepository<Claim, UUID> {
@@ -23,4 +25,10 @@ public interface ClaimRepository extends JpaRepository<Claim, UUID> {
         @Param("assignedOfficerId") String assignedOfficerId,
         @Param("claimantId") String claimantId
     );
+
+    Optional<Claim> findByClaimNumberIgnoreCase(String claimNumber);
+
+    // Strict "before" keeps the claim being scored out of its own count.
+    long countByPolicyNumberAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+        String policyNumber, OffsetDateTime since, OffsetDateTime before);
 }

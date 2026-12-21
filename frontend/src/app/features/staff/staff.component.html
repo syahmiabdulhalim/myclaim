@@ -1,0 +1,96 @@
+<div class="space-y-6">
+  <div class="flex items-center justify-between gap-4">
+    <h1 class="page-title">Claims queue</h1>
+    <button type="button" (click)="loadClaims()" appIconBtn="refresh" label="Refresh the queue"></button>
+  </div>
+
+  @if (errorMessage()) {
+    <div class="notice items-center" role="alert">
+      <span>{{ errorMessage() }}</span>
+      <button type="button" (click)="errorMessage.set('')" appIconBtn="close" label="Dismiss"></button>
+    </div>
+  }
+
+  <app-table-card>
+  <div toolbar class="table-toolbar space-y-3" role="search" aria-label="Filter the queue">
+    <div class="flex flex-wrap gap-2">
+      <input type="search" [value]="f.q()" (input)="f.q.set(value($event))" aria-label="Search claims"
+        placeholder="Search claim, policy or person" class="field field-sm flex-1 min-w-56" />
+      <select [value]="f.status()" (change)="f.status.set(value($event))" aria-label="Status" class="field field-sm w-auto">
+        <option value="OPEN">Open claims</option>
+        <option value="ALL">All claims</option>
+        @for (s of statuses; track s) {
+          <option [value]="s">{{ codeLabel(s) }}</option>
+        }
+      </select>
+      <select [value]="f.sort()" (change)="f.sort.set($any(value($event)))" aria-label="Sort by" class="field field-sm w-auto">
+        <option value="sla">Most urgent first</option>
+        <option value="triage">Highest triage first</option>
+        <option value="newest">Newest first</option>
+      </select>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button" class="chip" [attr.aria-pressed]="f.mine()" (click)="f.mine.set(!f.mine())">Assigned to me</button>
+      <button type="button" class="chip" [attr.aria-pressed]="f.urgent()" (click)="f.urgent.set(!f.urgent())">Due within 24h</button>
+      <button type="button" class="chip" [attr.aria-pressed]="f.high()" (click)="f.high.set(!f.high())">High priority</button>
+      <span class="meta ml-auto" role="status">{{ loading() ? "Loading claims…" : shown().length + " of " + claims().length + " claims" }}</span>
+      @if (!f.isDefault()) {
+        <button type="button" class="btn btn-sm btn-quiet" (click)="f.reset()">Clear filters</button>
+      }
+    </div>
+  </div>
+
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Claim</th>
+          <th>Market</th>
+          <th>Line</th>
+          <th>Status</th>
+          <th>SLA and priority</th>
+          <th class="num">Triage</th>
+          <th>Officer</th>
+          <th><span class="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @if (loading() || loadError()) {
+          <app-table-state [cols]="8" what="claims" [error]="loadError()" (retry)="loadClaims()" />
+        } @else {
+        @for (c of shown(); track c.id) {
+          <tr>
+            <td><a [routerLink]="['/claims', c.id]" class="id">{{ c.claimNumber }}</a></td>
+            <td>{{ c.marketCode }}</td>
+            <td>{{ codeLabel(c.lobCode) }}</td>
+            <td><span [class]="statusTag(c.status)">{{ codeLabel(c.status) }}</span></td>
+            <td>
+              <div class="flex flex-wrap gap-1 items-start">
+                <span [class]="slaTag(c).css">{{ slaTag(c).label }}</span>
+                <span [class]="priorityTag(c.priority)">{{ codeLabel(c.priority || 'NORMAL') }}</span>
+              </div>
+            </td>
+            <td class="num" [class.dim]="!c.triageScore">{{ c.triageScore ?? 0 }}</td>
+            <td class="dim">{{ c.assignedOfficerId || 'Unassigned' }}</td>
+            <td>
+              <div class="flex gap-1.5 justify-end">
+                @if (c.status === 'SUBMITTED') {
+                  <button type="button" (click)="pickUp(c.id)" appIconBtn="pickup" label="Pick up" class="is-next"></button>
+                }
+                <a [routerLink]="['/claims', c.id]" appIconBtn="view" label="View claim"></a>
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="8" class="empty">
+            @if (claims().length && !f.isDefault()) {
+              No claims match these filters. <button type="button" class="link-btn" (click)="f.reset()">Clear filters</button>
+            } @else {
+              The queue is clear. New claims appear here when claimants file them
+            }
+          </td></tr>
+        }
+        }
+      </tbody>
+    </table>
+  </app-table-card>
+</div>

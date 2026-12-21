@@ -1,0 +1,3 @@
+# The image runs its own mvnw package; a host-built target/ only bloats the context.
+target
+**/*:Zone.Identifier

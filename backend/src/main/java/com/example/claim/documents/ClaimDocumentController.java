@@ -1,16 +1,19 @@
 package com.example.claim.documents;
 
+import com.example.claim.claims.ClaimService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -27,6 +30,7 @@ public class ClaimDocumentController {
 
     private final ClaimDocumentRepository documentRepository;
     private final FileValidator fileValidator;
+    private final ClaimService claimService;
 
     @Value("${app.upload.dir:uploads}")
     private String uploadDir;
@@ -38,6 +42,7 @@ public class ClaimDocumentController {
             @RequestParam("file") MultipartFile file,
             Authentication auth) throws IOException {
 
+        claimService.getClaimForUser(claimId, auth);
         String safeExt = fileValidator.validateAndGetExtension(file);
 
         Path dirPath = Paths.get(uploadDir, claimId.toString()).toAbsolutePath().normalize();
@@ -67,15 +72,17 @@ public class ClaimDocumentController {
 
     @GetMapping("/claims/{claimId}/documents")
     @PreAuthorize("hasAnyRole('CLAIMANT', 'STAFF', 'MANAGER')")
-    public List<ClaimDocument> list(@PathVariable UUID claimId) {
+    public List<ClaimDocument> list(@PathVariable UUID claimId, Authentication auth) {
+        claimService.getClaimForUser(claimId, auth);
         return documentRepository.findByClaimIdOrderByUploadedAtDesc(claimId);
     }
 
     @GetMapping("/documents/{docId}/download")
     @PreAuthorize("hasAnyRole('CLAIMANT', 'STAFF', 'MANAGER')")
-    public ResponseEntity<Resource> download(@PathVariable UUID docId) throws IOException {
+    public ResponseEntity<Resource> download(@PathVariable UUID docId, Authentication auth) throws IOException {
         ClaimDocument doc = documentRepository.findById(docId)
-                .orElseThrow(() -> new IllegalArgumentException("Document not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found"));
+        claimService.getClaimForUser(doc.getClaimId(), auth);
 
         Path path = Paths.get(doc.getStoragePath());
         Resource resource = new UrlResource(path.toUri());

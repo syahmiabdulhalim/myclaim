@@ -54,7 +54,8 @@ public class AnalyticsController {
 
         BigDecimal totalReserveUsd = all.stream()
             .filter(c -> c.getEstimatedReserve() != null)
-            .map(c -> c.getEstimatedReserve().multiply(fxMap.getOrDefault(c.getMarketCode(), BigDecimal.ONE)))
+            // Outstanding = reserve not yet paid; counting the full reserve would double-count settled money.
+            .map(c -> c.getEstimatedReserve().subtract(c.getSettledAmount()).multiply(fxMap.getOrDefault(c.getMarketCode(), BigDecimal.ONE)))
             .reduce(BigDecimal.ZERO, BigDecimal::add)
             .setScale(2, java.math.RoundingMode.HALF_UP);
 

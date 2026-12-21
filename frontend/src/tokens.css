@@ -1,0 +1,67 @@
+/* Colour, type, radius and easing live in @theme so Tailwind makes utilities of them
+   (bg-paper, text-ink, border-rule, font-body, rounded-card); everything else stays in :root. */
+@theme static {
+  /* GaMaWorks Insurance, from the logo: the shield's green is the accent and the field, the wordmark's navy is the ink.
+     Neutrals carry a trace of the navy (hue 262) so paper and rules sit with the ink, not against the green. */
+  --color-paper: oklch(98.6% 0.003 262);
+  --color-paper-2: oklch(96.4% 0.005 262);
+  --color-paper-3: oklch(93.2% 0.008 262);
+  --color-ink: oklch(26% 0.035 262);
+  --color-ink-2: oklch(38% 0.03 262);
+  --color-muted: oklch(48% 0.022 262);
+  --color-rule: oklch(88.5% 0.008 262);
+  --color-rule-2: oklch(62% 0.014 262);
+  --color-accent: oklch(47% 0.085 158);
+  --color-accent-2: oklch(39% 0.075 158);
+  --color-accent-ink: oklch(99% 0.004 158);
+  /* Committed posture: the shell bar is a field of the shield's deep green; the accent proper stays a signal. */
+  --color-field: oklch(33% 0.06 160);
+  --color-field-2: oklch(41% 0.07 160);
+  --color-field-ink: oklch(98.5% 0.006 160);
+  --color-focus: oklch(52% 0.1 230);
+  --color-error: oklch(46% 0.15 40);
+  --color-success: oklch(45% 0.09 175);
+  --color-warn: oklch(52% 0.12 70);
+  --color-warn-ink: oklch(40% 0.1 70);
+
+  --font-display: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-outlier: var(--font-body);
+  /* The claim number is the file's stamp: set in mono everywhere it appears. */
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.2rem;
+  --text-xl: 1.44rem;
+  --text-2xl: 1.728rem;
+  --text-3xl: 2.074rem;
+  --text-display-s: 1.44rem;
+  --text-display: 1.728rem;
+  --text-section: 1.2rem;
+  --text-title: 1rem;
+  --text-lead: 1rem;
+  --tracking-display: -0.015em;
+
+  --radius-card: 6px;
+  --radius-control: 4px;
+  --radius-pill: 999px;
+  /* Raised surfaces: a tight contact shadow plus a soft lift, both tinted with the ink, never coloured. */
+  --shadow-card: 0 1px 2px oklch(26% 0.03 262 / 0.06), 0 4px 14px oklch(26% 0.03 262 / 0.07);
+  --shadow-pop: 0 2px 4px oklch(26% 0.03 262 / 0.08), 0 12px 28px oklch(26% 0.03 262 / 0.12);
+  --shadow-bar: 0 1px 0 oklch(26% 0.03 262 / 0.08), 0 6px 18px oklch(26% 0.03 262 / 0.12);
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+:root {
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --container: 1200px; --gutter: 32px; --gap-columns: 24px;
+  --rule-hair: 1px;
+  --display-weight: 600;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+}

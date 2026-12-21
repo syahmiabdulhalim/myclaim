@@ -1,0 +1,100 @@
+<div class="space-y-16">
+  <section class="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-center pt-4">
+    <div class="space-y-4">
+      <h1 class="about-head rise" style="--i: 0">Insurance claims from filing to settlement, in five APAC markets</h1>
+      <p class="about-lede rise" style="--i: 1">One place for claimants, claims officers and managers, with the policy, the money and the deadline checked at every step</p>
+      <div class="flex flex-wrap gap-3 pt-2 rise" style="--i: 2">
+        <a routerLink="/login" class="btn btn-primary">Sign in</a>
+        <a routerLink="/status" class="btn btn-quiet">Check a claim's status</a>
+      </div>
+    </div>
+
+    <ol class="panel p-5 lifecycle rise" style="--i: 2" aria-label="Claim lifecycle">
+      @for (s of steps; track s.name; let last = $last) {
+        <li class="lifecycle-step" [class.is-end]="last" [style.--i]="$index">
+          <span class="lifecycle-dot" aria-hidden="true"></span>
+          <div class="min-w-0">
+            <p class="lifecycle-name">{{ s.name }}</p>
+            <p class="meta">{{ s.who }}</p>
+          </div>
+          <span class="tag" [class.tag-strong]="last">{{ s.sla }}</span>
+        </li>
+      }
+      <li class="lifecycle-aside meta" [style.--i]="steps.length">Pending info pauses review for up to 120h. Rejected closes the claim from Assigned or In review</li>
+    </ol>
+  </section>
+
+  <section class="space-y-4" data-reveal>
+    <h2 class="section-title">Three people, three screens</h2>
+    <div class="grid gap-4 md:grid-cols-3">
+      @for (r of roles; track r.name) {
+        <div class="panel p-5 space-y-2 lift">
+          <h3 class="panel-title">{{ r.name }}</h3>
+          <p class="text-ink-2">{{ r.does }}</p>
+        </div>
+      }
+    </div>
+  </section>
+
+  <section id="checks" class="space-y-4 scroll-mt-6" data-reveal>
+    <h2 class="section-title">What the platform checks for you</h2>
+    <dl class="panel divide-y divide-rule">
+      @for (c of checks; track c.name) {
+        <div class="grid gap-1 md:grid-cols-[minmax(0,1fr)_minmax(0,3fr)] md:gap-6 p-5">
+          <dt class="font-semibold text-ink">{{ c.name }}</dt>
+          <dd class="text-ink-2">{{ c.body }}</dd>
+        </div>
+      }
+    </dl>
+  </section>
+
+  <section class="grid gap-8 md:grid-cols-2" data-reveal>
+    <div class="space-y-4">
+      <h2 class="section-title">Markets and lines</h2>
+      <div class="panel overflow-x-auto">
+        <table class="table">
+          <thead><tr><th>Market</th><th>Code</th><th>Currency</th></tr></thead>
+          <tbody>
+            @for (m of markets; track m.code) {
+              <tr><td>{{ m.name }}</td><td class="id">{{ m.code }}</td><td class="dim">{{ m.currency }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="meta">Lines of business: Motor and Property. Amounts stay in local currency on each claim and are converted to USD for the manager's totals</p>
+    </div>
+
+    <div class="space-y-4">
+      <h2 class="section-title">How it is built</h2>
+      <dl class="panel divide-y divide-rule">
+        @for (s of stack; track s.part) {
+          <div class="flex flex-wrap justify-between gap-x-6 gap-y-1 px-5 py-3.5">
+            <dt class="text-ink-2">{{ s.part }}</dt>
+            <dd class="text-ink font-medium">{{ s.tech }}</dd>
+          </div>
+        }
+      </dl>
+    </div>
+  </section>
+
+  <section class="panel p-6 grid gap-8 md:grid-cols-2" data-reveal>
+    <div class="space-y-3">
+      <h2 class="section-title">Try it with the demo data</h2>
+      <p class="text-ink-2">Every demo account uses the password <code class="about-code">password123</code></p>
+      <ul class="space-y-2">
+        @for (a of accounts; track a.user) {
+          <li class="flex justify-between gap-4"><code class="about-code">{{ a.user }}</code><span class="text-ink-2">{{ a.role }}</span></li>
+        }
+      </ul>
+      <a routerLink="/login" class="btn btn-primary">Sign in</a>
+    </div>
+    <div class="space-y-3">
+      <h3 class="panel-title">Policies to file against</h3>
+      <ul class="space-y-2">
+        @for (p of policies; track p.no) {
+          <li><code class="about-code">{{ p.no }}</code><p class="meta">{{ p.what }}</p></li>
+        }
+      </ul>
+    </div>
+  </section>
+</div>

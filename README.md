@@ -52,6 +52,14 @@ Seeded automatically on startup for local testing (default password: `password12
 | `staff-01` | `STAFF` | Pick up claims, advance statuses, issue RFIs, review/upload evidence, view SLA badges |
 | `manager-01` | `MANAGER` | View cross-market analytics, USD FX totals, Overdue SLA KPIs, audit trails, and User Directory |
 
+Demo policies for `claimant-01` (seeded by `V9__policies.sql`). A claim is accepted only when the policy belongs to the claimant, the market and line of business match, and the incident date is within the policy period:
+
+| Policy | Market / LOB | Period | Sum insured |
+| :--- | :--- | :--- | :--- |
+| `POL-MY-1001` | MY / MOTOR | 2026-01-01 to 2027-12-31 | MYR 80,000 |
+| `POL-SG-2001` | SG / PROPERTY | 2026-01-01 to 2027-12-31 | SGD 500,000 |
+| `POL-MY-0999` | MY / MOTOR | 2024 (expired, for testing rejection) | MYR 60,000 |
+
 ---
 
 ## Quick Start with Docker Compose
