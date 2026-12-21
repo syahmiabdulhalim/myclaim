@@ -1,37 +1,82 @@
 <div class="space-y-6">
-  <h1 class="page-title">Users</h1>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h1 class="page-title">Users</h1>
+    <button type="button" (click)="openAdd()" class="btn btn-primary"><app-icon name="plus" [size]="16" />Add user</button>
+  </div>
+  @if (userSuccess()) {
+    <p class="msg-good" role="status">{{ userSuccess() }}</p>
+  }
+  @if (userError() && !addOpen() && !editing()) {
+    <p class="msg-error" role="alert">{{ userError() }}</p>
+  }
 
-  <section class="panel p-5 space-y-3" aria-labelledby="h-add">
-    <h2 id="h-add" class="panel-title">Add a user</h2>
-    <form (ngSubmit)="createUser()" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
+  <app-modal heading="Add a user" [open]="addOpen()" (closed)="addOpen.set(false)">
+    <form (ngSubmit)="createUser()" class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
       <label class="label">Username
-        <input [(ngModel)]="newUser.username" name="username" placeholder="staff-02" required autocomplete="off" class="field field-sm" />
+        <input [(ngModel)]="newUser.username" name="username" placeholder="staff-02" required autocomplete="off" class="field" />
       </label>
       <label class="label">Full name
-        <input [(ngModel)]="newUser.fullName" name="fullName" required autocomplete="off" class="field field-sm" />
+        <input [(ngModel)]="newUser.fullName" name="fullName" required autocomplete="off" class="field" />
+      </label>
+      <label class="label">E-mail
+        <input [(ngModel)]="newUser.email" name="email" type="email" placeholder="For updates and resets" autocomplete="off" class="field" />
       </label>
       <label class="label">Password
         <input [(ngModel)]="newUser.password" name="password" type="password" placeholder="6 characters or more" required
-          autocomplete="new-password" class="field field-sm" />
+          autocomplete="new-password" class="field" />
       </label>
       <label class="label">Role
-        <select [(ngModel)]="newUser.role" name="role" class="field field-sm">
+        <select [(ngModel)]="newUser.role" name="role" class="field">
           <option value="CLAIMANT">Claimant</option>
           <option value="STAFF">Staff</option>
           <option value="MANAGER">Manager</option>
         </select>
       </label>
-      <button type="submit" [disabled]="creatingUser()" [attr.aria-busy]="creatingUser()" class="btn btn-sm btn-primary">
+      @if (newUser.role !== 'CLAIMANT') {
+      <fieldset class="label sm:col-span-2">
+        <legend>Markets <span class="meta">(none ticked = every market)</span></legend>
+        <div class="flex flex-wrap gap-x-4 gap-y-2 mt-1">
+          @for (m of markets(); track m.code) {
+            <label class="flex items-center gap-2">
+              <input type="checkbox" name="new-{{ m.code }}" [checked]="newUser.marketCodes.includes(m.code)"
+                (change)="toggleCode(newUser.marketCodes, m.code, $any($event.target).checked)" />
+              {{ m.name }} ({{ m.code }})
+            </label>
+          }
+        </div>
+      </fieldset>
+      }
+      <button type="submit" [disabled]="creatingUser()" [attr.aria-busy]="creatingUser()" class="btn btn-primary sm:col-span-2">
         <app-icon name="plus" [size]="16" />{{ creatingUser() ? 'Adding…' : 'Add user' }}
       </button>
     </form>
     @if (userError()) {
       <p class="msg-error" role="alert">{{ userError() }}</p>
     }
-    @if (userSuccess()) {
-      <p class="msg-good" role="status">{{ userSuccess() }}</p>
+  </app-modal>
+
+  <app-modal [heading]="'Markets for ' + (editing()?.username ?? '')" [open]="!!editing()" (closed)="editing.set(null)">
+    <form (ngSubmit)="saveMarkets()" class="space-y-3">
+      <fieldset class="label sm:col-span-2">
+        <legend>Markets <span class="meta">(none ticked = every market)</span></legend>
+        <div class="flex flex-wrap gap-x-4 gap-y-2 mt-1">
+          @for (m of markets(); track m.code) {
+            <label class="flex items-center gap-2">
+              <input type="checkbox" name="edit-{{ m.code }}" [checked]="editCodes.includes(m.code)"
+                (change)="toggleCode(editCodes, m.code, $any($event.target).checked)" />
+              {{ m.name }} ({{ m.code }})
+            </label>
+          }
+        </div>
+      </fieldset>
+      <button type="submit" [disabled]="savingMarkets()" [attr.aria-busy]="savingMarkets()" class="btn btn-primary">
+        {{ savingMarkets() ? 'Saving…' : 'Save markets' }}
+      </button>
+    </form>
+    @if (userError()) {
+      <p class="msg-error" role="alert">{{ userError() }}</p>
     }
-  </section>
+  </app-modal>
 
   <app-table-card>
     <div toolbar class="table-toolbar flex flex-wrap items-center gap-2" role="search" aria-label="Filter users">
@@ -50,7 +95,9 @@
         <tr>
           <th>Username</th>
           <th>Full name</th>
+          <th>E-mail</th>
           <th>Role</th>
+          <th>Markets</th>
           <th>Status</th>
           <th>Created</th>
           <th><span class="sr-only">Actions</span></th>
@@ -58,17 +105,24 @@
       </thead>
       <tbody>
         @if (loading() || loadError()) {
-          <app-table-state [cols]="6" what="accounts" [error]="loadError()" (retry)="loadUsers()" />
+          <app-table-state [cols]="8" what="accounts" [error]="loadError()" (retry)="loadUsers()" />
         } @else {
         @for (u of shown(); track u.id) {
           <tr>
             <td class="id">{{ u.username }}</td>
             <td>{{ u.fullName }}</td>
+            <td class="meta">{{ u.email || '—' }}</td>
             <td><span class="tag">{{ codeLabel(u.role) }}</span></td>
+            <td class="meta">{{ marketsLabel(u) }}</td>
             <td><span [class]="u.enabled ? 'tag tag-good' : 'tag tag-bad'">{{ u.enabled ? 'Active' : 'Disabled' }}</span></td>
             <td class="dim">{{ u.createdAt | date:'d MMM y' }}</td>
             <td>
               <div class="flex justify-end">
+                @if (u.role !== 'CLAIMANT') {
+                  <button type="button" (click)="editMarkets(u)" [disabled]="u.username === roleService.currentUserId()"
+                    appIconBtn="edit"
+                    [label]="u.username === roleService.currentUserId() ? 'Another manager must change your markets' : 'Change markets for ' + u.username"></button>
+                }
                 <button type="button" (click)="toggleUserStatus(u)"
                   [disabled]="togglingUserId() === u.id || u.username === roleService.currentUserId()"
                   [appIconBtn]="u.enabled ? 'disable' : 'enable'"
@@ -78,7 +132,7 @@
             </td>
           </tr>
         } @empty {
-          <tr><td colspan="6" class="empty">{{ users().length ? 'No accounts match' : 'No accounts yet' }}</td></tr>
+          <tr><td colspan="8" class="empty">{{ users().length ? 'No accounts match' : 'No accounts yet' }}</td></tr>
         }
         }
       </tbody>

@@ -5,6 +5,6 @@ import { AuthService } from './auth.service';
 export class RoleService {
   private auth = inject(AuthService);
 
-  currentRole = computed(() => this.auth.role() ?? 'CLAIMANT');
-  currentUserId = computed(() => this.auth.username() || 'claimant-01');
+  /** The signed-in username; empty when signed out (never a stand-in account). */
+  currentUserId = computed(() => this.auth.username());
 }

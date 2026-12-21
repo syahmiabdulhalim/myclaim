@@ -27,7 +27,6 @@ describe('App', () => {
   });
 
   it('shows the side bar for a signed-in claimant', async () => {
-    localStorage.setItem('token', 't');
     localStorage.setItem('username', 'claimant-01');
     localStorage.setItem('role', 'CLAIMANT');
     const fixture = TestBed.createComponent(App);

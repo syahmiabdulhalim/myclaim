@@ -4,7 +4,7 @@
     <div class="flex flex-wrap items-center gap-3">
       <label class="flex items-center gap-2 text-sm text-ink-2 font-medium">
         Market
-        <select [(ngModel)]="selectedMarket" (change)="loadClaims()" class="field field-sm w-auto">
+        <select [(ngModel)]="selectedMarket" (change)="changeMarket()" class="field field-sm w-auto">
           <option value="">All markets</option>
           @for (m of markets(); track m.code) {
             <option [value]="m.code">{{ m.name }} ({{ m.code }})</option>
@@ -108,4 +108,5 @@
       </tbody>
     </table>
   </app-table-card>
+    <app-pager [page]="page()" [size]="pageSize" [total]="total()" [shown]="claims().length" label="Claim pages" (pageChange)="goTo($event)" />
 </div>

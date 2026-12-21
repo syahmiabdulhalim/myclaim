@@ -26,6 +26,9 @@ class ClaimMoneyTransitionTest {
     @Mock private ClaimRepository claimRepository;
     @Mock private LedgerService ledgerService;
     @Mock private AuditService auditService;
+    @Mock
+    private com.example.claim.users.MarketScope marketScope;
+
     @InjectMocks private ClaimService claimService;
 
     private final UsernamePasswordAuthenticationToken staff =

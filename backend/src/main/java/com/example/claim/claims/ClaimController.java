@@ -19,6 +19,7 @@ import java.util.UUID;
 public class ClaimController {
 
     private final ClaimService claimService;
+    private final com.example.claim.users.MarketScope marketScope;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -61,19 +62,25 @@ public class ClaimController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "25") int size,
             Authentication auth) {
-        var result = claimService.queue(new ClaimQueue(q, status, mine ? auth.getName() : null, urgent, high, sort), page, size);
+        var result = claimService.queue(new ClaimQueue(q, status, mine ? auth.getName() : null, urgent, high, sort),
+            marketScope.of(auth), page, size);
         return new QueuePage(result.getContent(), result.getTotalElements(), result.getNumber(), result.getSize());
     }
 
     @GetMapping
     @PreAuthorize("hasAnyRole('CLAIMANT', 'STAFF', 'MANAGER')")
-    public List<Claim> getClaims(
+    public QueuePage getClaims(
             @RequestParam(required = false) String marketCode,
             @RequestParam(required = false) String claimantId,
             @RequestParam(required = false) ClaimStatus status,
+            @RequestParam(defaultValue = "sla") String sort,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "25") int size,
             Authentication auth) {
+        // A claimant only ever sees their own claims, whatever claimantId they send.
         String scopedClaimantId = ClaimService.isClaimant(auth) ? auth.getName() : claimantId;
-        return claimService.getClaims(marketCode, scopedClaimantId, status);
+        var result = claimService.list(marketCode, scopedClaimantId, status, marketScope.of(auth), sort, page, size);
+        return new QueuePage(result.getContent(), result.getTotalElements(), result.getNumber(), result.getSize());
     }
 
     

@@ -57,4 +57,31 @@ class ClaimServiceSlaTest {
         assertNull(claimService.calculateSlaDueAt(ClaimStatus.SETTLED, "NORMAL"));
         assertNull(claimService.calculateSlaDueAt(ClaimStatus.REJECTED, "HIGH"));
     }
+
+    @Test
+    void rfiPausesTheClockAndTheReplyResumesItWithTheTimeThatWasLeft() {
+        Claim claim = new Claim();
+        claim.setStatus(ClaimStatus.IN_REVIEW);
+        claim.setSlaDueAt(Instant.now().plus(Duration.ofHours(10)));
+
+        claim.setStatus(ClaimStatus.PENDING_INFO);
+        assertNull(claim.getSlaDueAt(), "no deadline while waiting on the claimant");
+
+        claim.setStatus(ClaimStatus.IN_REVIEW);
+        long minutesLeft = Duration.between(Instant.now(), claim.getSlaDueAt()).toMinutes();
+        assertTrue(minutesLeft > 9 * 60 && minutesLeft <= 10 * 60, "Expected ~10h left, got " + minutesLeft + "min");
+        assertNull(claim.getSlaPausedSeconds());
+    }
+
+    @Test
+    void anOverdueClaimIsStillOverdueAfterTheReply() {
+        Claim claim = new Claim();
+        claim.setStatus(ClaimStatus.IN_REVIEW);
+        claim.setSlaDueAt(Instant.now().minus(Duration.ofHours(2)));
+
+        claim.setStatus(ClaimStatus.PENDING_INFO);
+        claim.setStatus(ClaimStatus.IN_REVIEW);
+
+        assertTrue(claim.getSlaDueAt().isBefore(Instant.now()));
+    }
 }

@@ -12,6 +12,7 @@ import java.util.UUID;
 public class AuditService {
 
     private final ClaimAuditLogRepository auditRepository;
+    private final org.springframework.jdbc.core.simple.JdbcClient jdbc;
 
     @Transactional
     public void log(UUID claimId, String action, String performedBy, String fromStatus, String toStatus, String notes) {
@@ -23,6 +24,10 @@ public class AuditService {
         entry.setToStatus(toStatus);
         entry.setNotes(notes);
         auditRepository.save(entry);
+        // Same transaction as the change: the event exists exactly when the change does. OutboxRelay sends it on.
+        jdbc.sql("INSERT INTO claim_event_outbox (claim_id, action, from_status, to_status) VALUES (?, ?, ?, ?)")
+            .params(claimId, action, fromStatus, toStatus)
+            .update();
     }
 
     @Transactional(readOnly = true)

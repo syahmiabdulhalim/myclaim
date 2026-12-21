@@ -16,14 +16,34 @@ const rewrite = r => r.url().startsWith(BUILT_API) && API_ROOT !== BUILT_API ? r
 async function api(path, { method = 'GET', body, token } = {}) {
   const res = await fetch(API_ROOT + '/api/v1' + path, {
     method,
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    headers: { 'Content-Type': 'application/json', ...(token ? { Cookie: 'access_token=' + token } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!res.ok) throw new Error(`${method} ${path} answered ${res.status}: ${await res.text()}`);
   return res.status === 204 ? null : res.json();
 }
 
-const signIn = async user => (await api('/auth/login', { method: 'POST', body: { username: user, password: 'password123' } })).token;
+// Sign-in answers with HttpOnly cookies, not a token in the body: read them from Set-Cookie.
+async function session(user) {
+  const res = await fetch(API_ROOT + '/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: user, password: 'password123' }) });
+  if (!res.ok) throw new Error(`sign-in as ${user} answered ${res.status}`);
+  const cookie = name => res.headers.getSetCookie().map(c => c.split(';')[0]).find(c => c.startsWith(name + '='))?.slice(name.length + 1);
+  return { info: await res.json(), access: cookie('access_token'), refresh: cookie('refresh_token') };
+}
+
+const signIn = async user => (await session(user)).access;
+
+/** Signs a browser page in as the app would: the two cookies, and who is signed in in localStorage. */
+async function signInPage(page, user) {
+  const s = await session(user);
+  await page.goto(WEB + '/login');
+  await page.setCookie(
+    { name: 'access_token', value: s.access, domain: 'localhost', path: '/api', httpOnly: true, sameSite: 'Strict' },
+    { name: 'refresh_token', value: s.refresh, domain: 'localhost', path: '/api/v1/auth', httpOnly: true, sameSite: 'Strict' });
+  await page.evaluate(d => { localStorage.clear(); localStorage.setItem('username', d.username); localStorage.setItem('role', d.role); }, s.info);
+  return s.info;
+}
 
 /**
  * Each test brings its own claims instead of trusting what earlier runs left behind: one submitted, one in
@@ -46,4 +66,4 @@ async function seedClaims() {
   return { submitted, inReview, pending: { ...pending, status: 'PENDING_INFO' }, staff };
 }
 
-module.exports = { WEB, API_ROOT, OUT, BUILT_API, toApi, rewrite, api, signIn, seedClaims };
+module.exports = { WEB, API_ROOT, OUT, BUILT_API, toApi, rewrite, api, signIn, signInPage, seedClaims };

@@ -33,6 +33,10 @@ public class Market {
     @Column(name = "default_sla_hours", nullable = false)
     private Integer defaultSlaHours;
 
+    /** IANA zone used for the market's "today" (incident dates). */
+    @Column(name = "time_zone", nullable = false, length = 64)
+    private String timeZone = "UTC";
+
     @Column(nullable = false)
     private boolean active = true;
 

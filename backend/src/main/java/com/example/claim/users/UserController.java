@@ -22,22 +22,30 @@ public class UserController {
 
     private final AppUserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final com.example.claim.security.RefreshTokens refreshTokens;
+    private final com.example.claim.reference.MarketRepository marketRepository;
 
     public record UserSummary(
         UUID id,
         String username,
         String role,
         String fullName,
+        String email,
         boolean enabled,
-        Instant createdAt
+        Instant createdAt,
+        List<String> marketCodes
     ) {}
 
     public record CreateUserRequest(
         String username,
         String password,
         String role,
-        String fullName
+        String fullName,
+        String email,
+        List<String> marketCodes
     ) {}
+
+    public record MarketsRequest(List<String> marketCodes) {}
 
     @GetMapping
     @PreAuthorize("hasRole('MANAGER')")
@@ -58,6 +66,8 @@ public class UserController {
         }
 
         user.setEnabled(!user.isEnabled());
+        // A disabled account loses its sessions now, not when its last access token runs out.
+        if (!user.isEnabled()) refreshTokens.revokeAll(user.getUsername());
         return toSummary(userRepository.save(user));
     }
 
@@ -70,8 +80,8 @@ public class UserController {
         if (request.username() == null || request.username().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Username is required");
         }
-        if (request.password() == null || request.password().length() < 6) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password must be at least 6 characters");
+        if (request.password() == null || request.password().length() < com.example.claim.security.AuthController.MIN_PASSWORD) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password must be at least " + com.example.claim.security.AuthController.MIN_PASSWORD + " characters");
         }
         String normalizedRole = request.role() != null ? request.role().trim().toUpperCase() : "";
         if (!VALID_ROLES.contains(normalizedRole)) {
@@ -79,6 +89,12 @@ public class UserController {
         }
         if (request.fullName() == null || request.fullName().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Full name is required");
+        }
+
+        String email = request.email() == null || request.email().isBlank() ? null : request.email().trim();
+        // A light check: the address is proven only when mail to it arrives.
+        if (email != null && !email.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "E-mail address looks wrong");
         }
 
         String trimmedUsername = request.username().trim();
@@ -91,9 +107,36 @@ public class UserController {
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setRole(normalizedRole);
         user.setFullName(request.fullName().trim());
+        user.setEmail(email);
         user.setEnabled(true);
+        user.setMarketCodes(validMarkets(request.marketCodes()));
 
         return toSummary(userRepository.save(user));
+    }
+
+    /** Sets which markets a staff member or manager works in; an empty list means every market. */
+    @PutMapping("/{id}/markets")
+    @PreAuthorize("hasRole('MANAGER')")
+    public UserSummary setMarkets(@PathVariable UUID id, @RequestBody MarketsRequest request, Authentication auth) {
+        AppUser user = userRepository.findById(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        // Narrowing yourself could lock you out of markets nobody else covers.
+        if (auth != null && user.getUsername().equals(auth.getName())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ask another manager to change your own markets");
+        }
+        user.setMarketCodes(validMarkets(request.marketCodes()));
+        return toSummary(userRepository.save(user));
+    }
+
+    private List<String> validMarkets(List<String> codes) {
+        if (codes == null) return new java.util.ArrayList<>();
+        List<String> clean = codes.stream().map(c -> c == null ? "" : c.trim().toUpperCase()).distinct().sorted().toList();
+        for (String code : clean) {
+            if (!marketRepository.existsById(code)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown market: " + code);
+            }
+        }
+        return new java.util.ArrayList<>(clean);
     }
 
     private UserSummary toSummary(AppUser u) {
@@ -102,8 +145,10 @@ public class UserController {
             u.getUsername(),
             u.getRole(),
             u.getFullName(),
+            u.getEmail(),
             u.isEnabled(),
-            u.getCreatedAt()
+            u.getCreatedAt(),
+            u.getMarketCodes()
         );
     }
 }

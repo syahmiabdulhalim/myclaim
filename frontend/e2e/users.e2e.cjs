@@ -1,4 +1,4 @@
-const { WEB, API_ROOT, OUT, BUILT_API, toApi, rewrite } = require('./env.cjs');
+const { WEB, API_ROOT, OUT, BUILT_API, toApi, rewrite, signInPage } = require('./env.cjs');
 const puppeteer = require('puppeteer');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let fails = 0; const log = (ok, m) => { if (!ok) fails++; console.log((ok ? 'PASS ' : 'FAIL ') + m); };
@@ -8,10 +8,7 @@ let fails = 0; const log = (ok, m) => { if (!ok) fails++; console.log((ok ? 'PAS
   await p.setRequestInterception(true);
   p.on('request', rewrite);
   const errs = []; p.on('pageerror', e => errs.push(e.message));
-  const login = async (u) => {
-    const r = await fetch(API_ROOT + '/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: u, password: 'password123' }) }).then(x => x.json());
-    await p.goto(WEB + '/login'); await p.evaluate(d => { localStorage.clear(); localStorage.setItem('token', d.token); localStorage.setItem('username', d.username); localStorage.setItem('role', d.role); }, r);
-  };
+  const login = u => signInPage(p, u);
   const text = () => p.evaluate(() => document.body.innerText);
   const nav = () => p.evaluate(() => [...document.querySelectorAll('.side-link')].map(a => (a.classList.contains('is-active') ? '*' : '') + a.textContent.trim()).join(', '));
 
@@ -23,10 +20,17 @@ let fails = 0; const log = (ok, m) => { if (!ok) fails++; console.log((ok ? 'PAS
   log(p.url().endsWith('/manager/users') && (await nav()).includes('*Users'), 'Users opens /manager/users and is lit');
 
   const name = 'staff-' + Date.now().toString().slice(-5);
+  const open = await p.evaluateHandle(() => [...document.querySelectorAll('main button')].find(x => x.textContent.trim() === 'Add user' && !x.closest('dialog')));
+  await open.asElement().click(); await sleep(300);
+  log(!!(await p.$('dialog[open] input[name=username]')), 'Add user opens the form in a pop-up');
+  await p.keyboard.press('Escape'); await sleep(200);
+  log(!(await p.$('dialog[open]')), 'Esc closes the pop-up');
+  await open.asElement().click(); await sleep(300);
   await p.type('input[name=username]', name); await p.type('input[name=fullName]', 'Test Officer');
+  await p.type('input[name=email]', name + '@example.test');
   await p.type('input[name=password]', 'secret123');
-  const add = await p.evaluateHandle(() => [...document.querySelectorAll('button')].find(x => x.textContent.trim() === 'Add user'));
-  await add.asElement().click(); await sleep(1000);
+  await p.click('dialog[open] button[type=submit]'); await sleep(1000);
+  log(!(await p.$('dialog[open]')), 'the pop-up closes once the user is added');
   log((await text()).includes(`Added ${name} as staff`) && (await text()).includes(name), 'add user shows the new account');
 
   await p.type('input[type=search]', name); await sleep(200);

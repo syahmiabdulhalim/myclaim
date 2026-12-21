@@ -1,7 +1,7 @@
 <div class="space-y-16">
   <section class="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-center pt-4">
     <div class="space-y-4">
-      <h1 class="about-head rise" style="--i: 0">Insurance claims from filing to settlement, in five APAC markets</h1>
+      <h1 class="about-head rise" style="--i: 0">Insurance claims from filing to settlement, in Asia Pacific and the Gambia</h1>
       <p class="about-lede rise" style="--i: 1">One place for claimants, claims officers and managers, with the policy, the money and the deadline checked at every step</p>
       <div class="flex flex-wrap gap-3 pt-2 rise" style="--i: 2">
         @if (auth.isLoggedIn() && home(); as h) {
@@ -78,31 +78,6 @@
           </div>
         }
       </dl>
-    </div>
-  </section>
-
-  <section class="panel p-6 grid gap-8 md:grid-cols-2" data-reveal>
-    <div class="space-y-3">
-      <h2 class="section-title">Try it with the demo data</h2>
-      <p class="text-ink-2">Every demo account uses the password <code class="about-code">password123</code></p>
-      <ul class="space-y-2">
-        @for (a of accounts; track a.user) {
-          <li class="flex justify-between gap-4"><code class="about-code">{{ a.user }}</code><span class="text-ink-2">{{ a.role }}</span></li>
-        }
-      </ul>
-      @if (auth.isLoggedIn() && home(); as h) {
-          <a [routerLink]="h.link" class="btn btn-primary">{{ h.label }}</a>
-        } @else {
-          <a routerLink="/login" class="btn btn-primary">Sign in</a>
-        }
-    </div>
-    <div class="space-y-3">
-      <h3 class="panel-title">Policies to file against</h3>
-      <ul class="space-y-2">
-        @for (p of policies; track p.no) {
-          <li><code class="about-code">{{ p.no }}</code><p class="meta">{{ p.what }}</p></li>
-        }
-      </ul>
     </div>
   </section>
 </div>

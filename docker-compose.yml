@@ -24,9 +24,54 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/myclaim
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: password
+      # One JSON object per log line, for a log collector
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+      # E-mails (claim updates, reset links) go to Mailpit: read them at http://localhost:8025
+      SPRING_MAIL_HOST: mailpit
+      SPRING_MAIL_PORT: 1025
+      APP_WEB_URL: http://localhost:4200
+      # Scans uploads when the clamav service runs (docker compose --profile scan up); skipped while it is absent
+      APP_CLAMAV_HOST: clamav
+      # Claim events (outbox -> topic claim-events) feed the e-mails and the live manager dashboard
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    healthcheck:
+      # Health and metrics stay on the management port inside the compose network
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8091/actuator/health/readiness | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
     depends_on:
       postgres:
         condition: service_healthy
+      # Started, not healthy: events wait in the outbox while the broker comes up
+      kafka:
+        condition: service_started
+
+  kafka:
+    image: apache/kafka:3.9.1
+    environment:
+      # One node in KRaft mode (broker and controller together), enough for local runs
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    # No volume: a local broker may start empty; Postgres (the outbox) is the durable record
+
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports:
+      - "8025:8025"
+
+  clamav:
+    image: clamav/clamav:1.4
+    profiles: ["scan"]
 
   frontend:
     build: ./frontend

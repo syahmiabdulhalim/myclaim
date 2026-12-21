@@ -79,6 +79,10 @@ public class Claim {
     @Column(name = "sla_due_at")
     private Instant slaDueAt;
 
+    /** Review time left when the claim went to PENDING_INFO; null while the clock runs. */
+    @Column(name = "sla_paused_seconds")
+    private Long slaPausedSeconds;
+
     @Column(name = "priority", nullable = false)
     private String priority = "NORMAL";
 
@@ -89,12 +93,23 @@ public class Claim {
     @Column(name = "triage_reasons", nullable = false, columnDefinition = "jsonb")
     private List<String> triageReasons = new ArrayList<>();
 
-    // Every status change (here, RfiService, anywhere) restarts the SLA clock for the new stage.
+    // Every status change (here, RfiService, anywhere) restarts the SLA clock for the new stage,
+    // except waiting on the claimant: PENDING_INFO stops the clock and the reply resumes it where it was.
     public void setStatus(ClaimStatus status) {
-        if (status != this.status) {
-            this.status = status;
-            this.slaDueAt = ClaimService.calculateSlaDueAt(status, priority);
+        if (status == this.status) {
+            return;
         }
+        if (status == ClaimStatus.PENDING_INFO) {
+            slaPausedSeconds = slaDueAt == null ? null : java.time.Duration.between(Instant.now(), slaDueAt).getSeconds();
+            slaDueAt = null;
+        } else if (this.status == ClaimStatus.PENDING_INFO && slaPausedSeconds != null) {
+            slaDueAt = Instant.now().plusSeconds(slaPausedSeconds); // may already be past: overdue stays overdue
+            slaPausedSeconds = null;
+        } else {
+            slaDueAt = ClaimService.calculateSlaDueAt(status, priority);
+            slaPausedSeconds = null;
+        }
+        this.status = status;
     }
 
     @PrePersist

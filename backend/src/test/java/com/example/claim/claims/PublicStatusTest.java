@@ -13,8 +13,16 @@ import static org.mockito.Mockito.when;
 
 class PublicStatusTest {
 
+    /** Counts per bucket in memory; the real one counts in PostgreSQL and is tested in RateLimiterTest. */
+    static class CountingLimiter extends com.example.claim.common.RateLimiter {
+        private final java.util.Map<String, Integer> hits = new java.util.HashMap<>();
+        CountingLimiter() { super(null); }
+        @Override public boolean tryAcquire(String bucket, int perMinute) { return hits.merge(bucket, 1, Integer::sum) <= perMinute; }
+    }
+
+
     private final ClaimRepository repo = mock(ClaimRepository.class);
-    private final PublicStatusController controller = new PublicStatusController(repo, 3);
+    private final PublicStatusController controller = new PublicStatusController(repo, new CountingLimiter(), 3);
     private final MockHttpServletRequest from = new MockHttpServletRequest();
 
     private void seed() {
@@ -66,14 +74,5 @@ class PublicStatusTest {
         MockHttpServletRequest other = new MockHttpServletRequest();
         other.setRemoteAddr("10.0.0.9");
         assertEquals(ClaimStatus.IN_REVIEW, controller.status(q, other).status());
-    }
-
-    @Test
-    void windowRollsOverAfterAMinute() {
-        IpRateLimiter limiter = new IpRateLimiter(2);
-        assertTrue(limiter.tryAcquire("a", 0));
-        assertTrue(limiter.tryAcquire("a", 1_000));
-        assertFalse(limiter.tryAcquire("a", 59_999));
-        assertTrue(limiter.tryAcquire("a", 60_000));
     }
 }

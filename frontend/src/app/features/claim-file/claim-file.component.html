@@ -243,7 +243,7 @@
           <h2 id="h-facts" class="panel-title mb-3">Details</h2>
           <dl class="facts facts-stack">
             <div><dt>Officer</dt><dd>{{ c.assignedOfficerId || 'Not assigned yet' }}</dd></div>
-            <div><dt>SLA due</dt><dd>{{ c.slaDueAt && !closed() ? (c.slaDueAt | date:'d MMM, HH:mm') : 'Closed' }}</dd></div>
+            <div><dt>SLA due</dt><dd>{{ c.status === 'PENDING_INFO' ? 'Paused, waiting on claimant' : c.slaDueAt && !closed() ? (c.slaDueAt | date:'d MMM, HH:mm') : 'Closed' }}</dd></div>
             <div><dt>Last change</dt><dd>{{ c.updatedAt | date:'d MMM, HH:mm' }}</dd></div>
           </dl>
         </section>

@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
 import { AuthService } from '../../core/services/auth.service';
 
 import { LogoMarkComponent } from '../../core/ui/logo-mark.component';
@@ -8,7 +9,7 @@ import { LogoMarkComponent } from '../../core/ui/logo-mark.component';
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [FormsModule, LogoMarkComponent],
+  imports: [FormsModule, RouterLink, LogoMarkComponent],
   templateUrl: './login.component.html'
 })
 export class LoginComponent {
@@ -31,7 +32,10 @@ export class LoginComponent {
     this.busy.set(true);
     this.auth.login(this.username, this.password).subscribe({
       next: res => this.router.navigate([res.role.toLowerCase()]),
-      error: () => { this.busy.set(false); this.error.set('Wrong username or password'); }
+      error: (e: HttpErrorResponse) => {
+        this.busy.set(false);
+        this.error.set(e.status === 429 ? 'Too many sign-in attempts. Try again in a minute' : 'Wrong username or password');
+      }
     });
   }
 }

@@ -30,7 +30,17 @@ public class LedgerService {
         return transactionRepository.findByClaimIdOrderByCreatedAtAsc(claimId);
     }
 
-    public ClaimTransaction post(Claim claim, TransactionType type, BigDecimal amount, String note, String actor) {
+    public ClaimTransaction post(Claim claim, TransactionType type, BigDecimal amount, String note, UUID idempotencyKey, String actor) {
+        // Checked before the other rules: a replay must return the original even if the claim has moved on since.
+        // Two concurrent first attempts both miss here; the claim's @Version (and the unique index) stops the second.
+        ClaimTransaction earlier = transactionRepository.findByClaimIdAndIdempotencyKey(claim.getId(), idempotencyKey).orElse(null);
+        if (earlier != null) {
+            if (earlier.getType() != type || earlier.getAmount().compareTo(amount) != 0) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This idempotency key was already used for a different entry (" + earlier.getType() + " " + earlier.getAmount() + ")");
+            }
+            return earlier;
+        }
         if (isClosed(claim.getStatus())) {
             throw badRequest("Claim is " + claim.getStatus() + "; no further reserve or payment entries are allowed");
         }
@@ -73,7 +83,7 @@ public class LedgerService {
                 claim.setSettledAmount(paid.add(amount));
             }
         }
-        return append(claim, type, amount, note, actor);
+        return append(claim, type, amount, note, idempotencyKey, actor);
     }
 
     /** On closing a claim, release whatever reserve was not paid, so a closed claim's reserve equals what it paid. */
@@ -81,12 +91,13 @@ public class LedgerService {
         BigDecimal outstanding = claim.getEstimatedReserve().subtract(claim.getSettledAmount());
         if (outstanding.signum() > 0) {
             claim.setEstimatedReserve(claim.getSettledAmount());
-            append(claim, TransactionType.RESERVE, outstanding.negate(), reason, actor);
+            append(claim, TransactionType.RESERVE, outstanding.negate(), reason, null, actor);
         }
     }
 
-    private ClaimTransaction append(Claim claim, TransactionType type, BigDecimal amount, String note, String actor) {
+    private ClaimTransaction append(Claim claim, TransactionType type, BigDecimal amount, String note, UUID idempotencyKey, String actor) {
         ClaimTransaction tx = new ClaimTransaction();
+        tx.setIdempotencyKey(idempotencyKey);
         tx.setClaimId(claim.getId());
         tx.setType(type);
         tx.setAmount(amount);

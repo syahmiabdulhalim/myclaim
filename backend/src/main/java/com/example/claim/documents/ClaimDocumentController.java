@@ -30,6 +30,7 @@ public class ClaimDocumentController {
 
     private final ClaimDocumentRepository documentRepository;
     private final FileValidator fileValidator;
+    private final VirusScanner virusScanner;
     private final ClaimService claimService;
 
     @Value("${app.upload.dir:uploads}")
@@ -44,6 +45,9 @@ public class ClaimDocumentController {
 
         claimService.getClaimForUser(claimId, auth);
         String safeExt = fileValidator.validateAndGetExtension(file);
+        try (var content = file.getInputStream()) {
+            virusScanner.check(content, file.getOriginalFilename());
+        }
 
         Path dirPath = Paths.get(uploadDir, claimId.toString()).toAbsolutePath().normalize();
         Files.createDirectories(dirPath);

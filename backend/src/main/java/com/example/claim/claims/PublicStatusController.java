@@ -1,5 +1,6 @@
 package com.example.claim.claims;
 
+import com.example.claim.common.RateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -27,18 +28,20 @@ public class PublicStatusController {
                                LocalDate submittedOn, OffsetDateTime updatedAt) {}
 
     private final ClaimRepository claims;
-    private final IpRateLimiter limiter;
+    private final RateLimiter limiter;
+    private final int perMinute;
 
-    public PublicStatusController(ClaimRepository claims, @Value("${app.public-status.per-minute:10}") int perMinute) {
+    public PublicStatusController(ClaimRepository claims, RateLimiter limiter, @Value("${app.public-status.per-minute:10}") int perMinute) {
         this.claims = claims;
-        this.limiter = new IpRateLimiter(perMinute);
+        this.limiter = limiter;
+        this.perMinute = perMinute;
     }
 
     @PostMapping("/claim-status")
     public PublicStatus status(@RequestBody StatusQuery q, HttpServletRequest request) {
         // The socket address, not X-Forwarded-For: a header anyone can set would let a caller pick a fresh key per try.
         // Behind a proxy, set server.forward-headers-strategy so this becomes the real client.
-        if (!limiter.tryAcquire(request.getRemoteAddr(), System.currentTimeMillis())) {
+        if (!limiter.tryAcquire("status:" + request.getRemoteAddr(), perMinute)) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many checks from this address. Try again in a minute");
         }
         String number = q == null || q.claimNumber() == null ? "" : q.claimNumber().trim();

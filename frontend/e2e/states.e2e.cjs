@@ -1,4 +1,4 @@
-const { WEB, API_ROOT, OUT, BUILT_API, toApi, rewrite, seedClaims } = require('./env.cjs');
+const { WEB, API_ROOT, OUT, BUILT_API, toApi, rewrite, seedClaims, signInPage } = require('./env.cjs');
 const puppeteer = require('puppeteer');
 const out = OUT;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -22,9 +22,7 @@ let fails = 0; const log = (ok, m) => { if (!ok) fails++; console.log((ok ? 'PAS
     r.continue({ url: toApi(u) });
   });
   const errs = []; p.on('pageerror', e => errs.push(e.message));
-  const tok = await fetch(API_ROOT + '/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'staff-01', password: 'password123' }) }).then(x => x.json());
-  await p.goto(WEB + '/login'); await p.screenshot({ path: `${out}/login.png` });
-  await p.evaluate(d => { localStorage.setItem('token', d.token); localStorage.setItem('username', d.username); localStorage.setItem('role', d.role); }, tok);
+  await signInPage(p, 'staff-01'); await p.screenshot({ path: `${out}/login.png` });
 
   mode = 'slow'; await p.goto(WEB + '/staff'); await sleep(700);
   log(await p.$$eval('.skeleton-row', r => r.length) === 5, 'loading: five skeleton rows');

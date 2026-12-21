@@ -8,20 +8,22 @@ export class ClaimService {
   private http = inject(HttpClient);
   private baseUrl = environment.apiBaseUrl;
 
-  getMarkets(): Observable<Market[]> {
-    return this.http.get<Market[]>(`${this.baseUrl}/reference/markets`);
+  /** mine: only the markets the caller works in (for pickers); otherwise every active market. */
+  getMarkets(mine = false): Observable<Market[]> {
+    return this.http.get<Market[]>(`${this.baseUrl}/reference/markets`, { params: { mine } });
   }
 
   getLobs(): Observable<LineOfBusiness[]> {
     return this.http.get<LineOfBusiness[]>(`${this.baseUrl}/reference/lobs`);
   }
 
-  getClaims(filters?: { marketCode?: string; status?: string; claimantId?: string }): Observable<Claim[]> {
-    let params = new HttpParams();
-    if (filters?.marketCode) params = params.set('marketCode', filters.marketCode);
-    if (filters?.status) params = params.set('status', filters.status);
-    if (filters?.claimantId) params = params.set('claimantId', filters.claimantId);
-    return this.http.get<Claim[]>(`${this.baseUrl}/claims`, { params });
+  /** One page of claims, every status. A claimant gets only their own, whatever they ask for. */
+  getClaims(filters: { marketCode?: string; status?: string; sort?: 'sla' | 'triage' | 'newest'; page?: number; size?: number } = {}): Observable<QueuePage> {
+    let params = new HttpParams().set('page', filters.page ?? 0).set('size', filters.size ?? 25);
+    if (filters.marketCode) params = params.set('marketCode', filters.marketCode);
+    if (filters.status) params = params.set('status', filters.status);
+    if (filters.sort) params = params.set('sort', filters.sort);
+    return this.http.get<QueuePage>(`${this.baseUrl}/claims`, { params });
   }
 
   getClaim(id: string): Observable<Claim> {
@@ -43,7 +45,7 @@ export class ClaimService {
     return this.http.get<ClaimTransaction[]>(`${this.baseUrl}/claims/${claimId}/transactions`);
   }
 
-  postTransaction(claimId: string, entry: { type: 'RESERVE' | 'PAYMENT'; amount: number; note?: string }): Observable<ClaimTransaction> {
+  postTransaction(claimId: string, entry: { type: 'RESERVE' | 'PAYMENT'; amount: number; note?: string; idempotencyKey: string }): Observable<ClaimTransaction> {
     return this.http.post<ClaimTransaction>(`${this.baseUrl}/claims/${claimId}/transactions`, entry);
   }
 
@@ -63,6 +65,11 @@ export class ClaimService {
   }
   getAnalyticsSummary(): Observable<AnalyticsSummary> {
     return this.http.get<AnalyticsSummary>(`${this.baseUrl}/analytics/summary`);
+  }
+
+  /** A "claim" event each time a claim in the manager's markets changes. Session cookies go with it. */
+  dashboardEvents(): EventSource {
+    return new EventSource(`${this.baseUrl}/analytics/stream`, { withCredentials: true });
   }
   uploadDocument(claimId: string, file: File): Observable<ClaimDocument> {
     const formData = new FormData();
@@ -85,6 +92,10 @@ export class ClaimService {
   }
   toggleUserEnabled(id: string): Observable<UserSummary> {
     return this.http.patch<UserSummary>(`${this.baseUrl}/users/${id}/toggle-enabled`, {});
+  }
+
+  setUserMarkets(id: string, marketCodes: string[]): Observable<UserSummary> {
+    return this.http.put<UserSummary>(`${this.baseUrl}/users/${id}/markets`, { marketCodes });
   }
   checkStatus(claimNumber: string, policyNumber: string): Observable<PublicClaimStatus> {
     return this.http.post<PublicClaimStatus>(`${this.baseUrl}/public/claim-status`, { claimNumber, policyNumber });

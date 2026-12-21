@@ -25,6 +25,15 @@ public class AnalyticsController {
 
     private final ClaimRepository claimRepository;
     private final MarketRepository marketRepository;
+    private final com.example.claim.users.MarketScope marketScope;
+    private final com.example.claim.events.DashboardStream dashboardStream;
+
+    /** Server-sent events: a "claim" event each time a claim in the manager's markets changes. */
+    @GetMapping(path = "/stream", produces = org.springframework.http.MediaType.TEXT_EVENT_STREAM_VALUE)
+    @PreAuthorize("hasRole('MANAGER')")
+    public org.springframework.web.servlet.mvc.method.annotation.SseEmitter stream(org.springframework.security.core.Authentication auth) {
+        return dashboardStream.subscribe(marketScope.of(auth));
+    }
 
     public record AnalyticsSummary(
         long totalClaims,
@@ -39,8 +48,11 @@ public class AnalyticsController {
 
     @GetMapping("/summary")
     @PreAuthorize("hasRole('MANAGER')")
-    public AnalyticsSummary getSummary() {
-        List<Claim> all = claimRepository.findAll();
+    public AnalyticsSummary getSummary(org.springframework.security.core.Authentication auth) {
+        java.util.Set<String> markets = marketScope.of(auth);
+        List<Claim> all = claimRepository.findAll().stream()
+            .filter(c -> com.example.claim.users.MarketScope.allows(markets, c.getMarketCode()))
+            .toList();
         Map<String, BigDecimal> fxMap = marketRepository.findAll().stream()
             .collect(Collectors.toMap(Market::getCode, Market::getFxRateToUsd));
 

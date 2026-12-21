@@ -33,6 +33,10 @@ public class ClaimTransaction {
     @Column(updatable = false, length = 500)
     private String note;
 
+    /** Client-chosen per entry; a retry with the same key returns this row instead of posting again. */
+    @Column(name = "idempotency_key", updatable = false)
+    private UUID idempotencyKey;
+
     @Column(name = "created_by", nullable = false, updatable = false, length = 64)
     private String createdBy;
 

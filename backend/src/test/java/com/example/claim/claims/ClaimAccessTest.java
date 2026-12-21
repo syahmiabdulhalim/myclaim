@@ -23,6 +23,12 @@ class ClaimAccessTest {
     @Mock
     private ClaimRepository claimRepository;
 
+    @Mock
+    private com.example.claim.users.MarketScope marketScope;
+
+    @Mock
+    private com.example.claim.audit.AuditService auditService;
+
     @InjectMocks
     private ClaimService claimService;
 
@@ -66,5 +72,58 @@ class ClaimAccessTest {
         assertNotNull(claim.getSlaDueAt());
         claim.setStatus(ClaimStatus.SETTLED);
         assertNull(claim.getSlaDueAt());
+    }
+
+    @Test
+    void staffGet404ForAClaimOutsideTheirMarkets() {
+        Claim claim = claimOwnedBy("claimant-01");
+        claim.setMarketCode("SG");
+        Authentication staff = user("staff-my", "STAFF");
+        when(marketScope.of(staff)).thenReturn(java.util.Set.of("MY"));
+
+        var ex = assertThrows(ResponseStatusException.class, () -> claimService.getClaimForUser(claim.getId(), staff));
+        assertEquals(404, ex.getStatusCode().value());
+    }
+
+    @Test
+    void staffCanReadAClaimInTheirMarket() {
+        Claim claim = claimOwnedBy("claimant-01");
+        claim.setMarketCode("MY");
+        Authentication staff = user("staff-my", "STAFF");
+        when(marketScope.of(staff)).thenReturn(java.util.Set.of("MY", "TH"));
+
+        assertSame(claim, claimService.getClaimForUser(claim.getId(), staff));
+    }
+
+    @Test
+    void noMarketsMeansEveryMarket() {
+        assertTrue(com.example.claim.users.MarketScope.allows(java.util.Set.of(), "ID"));
+        assertFalse(com.example.claim.users.MarketScope.allows(java.util.Set.of("MY"), "ID"));
+    }
+
+    @Test
+    void cannotAssignToAnOfficerOutsideTheClaimsMarket() {
+        Claim claim = claimOwnedBy("claimant-01");
+        claim.setMarketCode("SG");
+        claim.setStatus(ClaimStatus.SUBMITTED);
+        when(marketScope.ofOfficer("staff-my")).thenReturn(java.util.Set.of("MY"));
+
+        var ex = assertThrows(ResponseStatusException.class,
+            () -> claimService.assignClaim(claim.getId(), "staff-my", user("manager-01", "MANAGER")));
+        assertEquals(400, ex.getStatusCode().value());
+        assertNull(claim.getAssignedOfficerId());
+    }
+
+    @Test
+    void canAssignToAnOfficerInTheClaimsMarket() {
+        Claim claim = claimOwnedBy("claimant-01");
+        claim.setMarketCode("MY");
+        claim.setStatus(ClaimStatus.SUBMITTED);
+        when(marketScope.ofOfficer("staff-my")).thenReturn(java.util.Set.of("MY"));
+        when(claimRepository.save(claim)).thenReturn(claim);
+
+        claimService.assignClaim(claim.getId(), "staff-my", user("manager-01", "MANAGER"));
+        assertEquals("staff-my", claim.getAssignedOfficerId());
+        assertEquals(ClaimStatus.ASSIGNED, claim.getStatus());
     }
 }
