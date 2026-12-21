@@ -14,26 +14,26 @@
   <app-table-card>
   <div toolbar class="table-toolbar space-y-3" role="search" aria-label="Filter the queue">
     <div class="flex flex-wrap gap-2">
-      <input type="search" [value]="f.q()" (input)="f.q.set(value($event))" aria-label="Search claims"
+      <input type="search" [value]="f.q()" (input)="f.set(f.q, value($event))" aria-label="Search claims"
         placeholder="Search claim, policy or person" class="field field-sm flex-1 min-w-56" />
-      <select [value]="f.status()" (change)="f.status.set(value($event))" aria-label="Status" class="field field-sm w-auto">
+      <select [value]="f.status()" (change)="f.set(f.status, value($event))" aria-label="Status" class="field field-sm w-auto">
         <option value="OPEN">Open claims</option>
         <option value="ALL">All claims</option>
         @for (s of statuses; track s) {
           <option [value]="s">{{ codeLabel(s) }}</option>
         }
       </select>
-      <select [value]="f.sort()" (change)="f.sort.set($any(value($event)))" aria-label="Sort by" class="field field-sm w-auto">
+      <select [value]="f.sort()" (change)="f.set(f.sort, $any(value($event)))" aria-label="Sort by" class="field field-sm w-auto">
         <option value="sla">Most urgent first</option>
         <option value="triage">Highest triage first</option>
         <option value="newest">Newest first</option>
       </select>
     </div>
     <div class="flex flex-wrap items-center gap-2">
-      <button type="button" class="chip" [attr.aria-pressed]="f.mine()" (click)="f.mine.set(!f.mine())">Assigned to me</button>
-      <button type="button" class="chip" [attr.aria-pressed]="f.urgent()" (click)="f.urgent.set(!f.urgent())">Due within 24h</button>
-      <button type="button" class="chip" [attr.aria-pressed]="f.high()" (click)="f.high.set(!f.high())">High priority</button>
-      <span class="meta ml-auto" role="status">{{ loading() ? "Loading claims…" : shown().length + " of " + claims().length + " claims" }}</span>
+      <button type="button" class="chip" [attr.aria-pressed]="f.mine()" (click)="f.set(f.mine, !f.mine())">Assigned to me</button>
+      <button type="button" class="chip" [attr.aria-pressed]="f.urgent()" (click)="f.set(f.urgent, !f.urgent())">Due within 24h</button>
+      <button type="button" class="chip" [attr.aria-pressed]="f.high()" (click)="f.set(f.high, !f.high())">High priority</button>
+      <span class="meta ml-auto" role="status">{{ loading() ? "Loading claims…" : total() + (total() === 1 ? " claim" : " claims") }}</span>
       @if (!f.isDefault()) {
         <button type="button" class="btn btn-sm btn-quiet" (click)="f.reset()">Clear filters</button>
       }
@@ -57,7 +57,7 @@
         @if (loading() || loadError()) {
           <app-table-state [cols]="8" what="claims" [error]="loadError()" (retry)="loadClaims()" />
         } @else {
-        @for (c of shown(); track c.id) {
+        @for (c of claims(); track c.id) {
           <tr>
             <td><a [routerLink]="['/claims', c.id]" class="id">{{ c.claimNumber }}</a></td>
             <td>{{ c.marketCode }}</td>
@@ -82,7 +82,7 @@
           </tr>
         } @empty {
           <tr><td colspan="8" class="empty">
-            @if (claims().length && !f.isDefault()) {
+            @if (!f.isDefault()) {
               No claims match these filters. <button type="button" class="link-btn" (click)="f.reset()">Clear filters</button>
             } @else {
               The queue is clear. New claims appear here when claimants file them
@@ -93,4 +93,12 @@
       </tbody>
     </table>
   </app-table-card>
+
+  @if (!loading() && !loadError() && total() > claims().length) {
+    <nav class="flex items-center justify-end gap-3" aria-label="Queue pages">
+      <span class="meta">{{ range().from }}–{{ range().to }} of {{ total() }}</span>
+      <button type="button" class="btn btn-sm" [disabled]="!range().hasPrev" (click)="f.page.set(f.page() - 1)">Previous</button>
+      <button type="button" class="btn btn-sm" [disabled]="!range().hasNext" (click)="f.page.set(f.page() + 1)">Next</button>
+    </nav>
+  }
 </div>

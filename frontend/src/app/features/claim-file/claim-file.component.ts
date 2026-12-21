@@ -32,6 +32,7 @@ export class ClaimFileComponent implements OnInit {
 
   claim = signal<Claim | null>(null);
   notFound = signal(false);
+  loadFailed = signal(false);
   transactions = signal<ClaimTransaction[]>([]);
   documents = signal<ClaimDocument[]>([]);
   rfis = signal<InformationRequest[]>([]);
@@ -85,10 +86,15 @@ export class ClaimFileComponent implements OnInit {
     this.route.paramMap.subscribe(p => this.load(p.get('id')!));
   }
 
+  retry() {
+    this.load(this.route.snapshot.paramMap.get('id')!);
+  }
+
   load(id: string) {
     this.api.getClaim(id).subscribe({
-      next: c => { this.claim.set(c); this.notFound.set(false); this.loadRest(c.id); },
-      error: () => this.notFound.set(true)
+      next: c => { this.claim.set(c); this.notFound.set(false); this.loadFailed.set(false); this.loadRest(c.id); },
+      // 404 and 403 mean "not yours or not there"; anything else is the network or the server, and worth a retry.
+      error: err => [403, 404].includes(err?.status) ? this.notFound.set(true) : this.loadFailed.set(true)
     });
   }
 

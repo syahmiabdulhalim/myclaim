@@ -1,9 +1,10 @@
-const { WEB, API_ROOT, OUT, BUILT_API, toApi, rewrite } = require('./env.cjs');
+const { WEB, API_ROOT, OUT, BUILT_API, toApi, rewrite, seedClaims } = require('./env.cjs');
 const puppeteer = require('puppeteer');
 const out = OUT;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let fails = 0; const log = (ok, m) => { if (!ok) fails++; console.log((ok ? 'PASS ' : 'FAIL ') + m); };
 (async () => {
+  await seedClaims(); // open claims of our own, so a fresh database passes too
   const b = await puppeteer.launch({ headless: true, args: ['--no-sandbox'] }); const p = await b.newPage();
   await p.setViewport({ width: 1440, height: 900 });
   let mode = 'normal';
@@ -11,7 +12,10 @@ let fails = 0; const log = (ok, m) => { if (!ok) fails++; console.log((ok ? 'PAS
   p.on('request', async r => {
     const u = r.url();
     if (!u.startsWith(BUILT_API)) return r.continue();
-    if (u.includes('/claims?') || u.endsWith('/claims')) {
+    const isList = /\/claims\/queue|\/claims(\?|$)/.test(u);
+    const isFile = /\/claims\/[0-9a-f-]{36}$/.test(u);
+    if (isList || (isFile && mode === 'file-fail')) {
+      if (mode === 'file-fail') return r.abort();
       if (mode === 'slow') await sleep(2500);
       if (mode === 'fail') return r.abort();
     }
@@ -47,7 +51,32 @@ let fails = 0; const log = (ok, m) => { if (!ok) fails++; console.log((ok ? 'PAS
   const brand = await p.evaluate(() => ({ name: document.querySelector('.shell-mark').textContent.trim(), bg: getComputedStyle(document.querySelector('.shell-bar')).backgroundColor, title: document.title }));
   log(/GaMaWorks/.test(brand.name) && /GaMaWorks/.test(brand.title), 'brand: ' + JSON.stringify(brand));
   await p.screenshot({ path: `${out}/queue.png` });
+  // Tooltip sits above the button, clear of the button beside it
+  const pick = await p.$('tbody button.is-next');
+  if (pick) {
+    const view = await p.evaluateHandle(b => b.closest('td').querySelector('a.icon-btn'), pick);
+    await view.asElement().hover(); await sleep(300);
+    const clear = await p.evaluate((v, b) => {
+      // The tip is positioned from its button's bottom edge; where it ends must be above the neighbour's top.
+      const tip = getComputedStyle(v, '::after'), r = v.getBoundingClientRect(), o = b.getBoundingClientRect();
+      const tipBottom = r.bottom - parseFloat(tip.bottom);
+      return tip.bottom !== 'auto' && tipBottom <= o.top;
+    }, view, pick);
+    log(clear, 'View tooltip sits above, not over Pick up');
+  }
+
+  // Claim file: a failed load says so and retries, instead of showing "not found"
+  const fileUrl = await p.$eval('tbody a.id', a => a.href);
+  mode = 'file-fail'; await p.goto(fileUrl); await sleep(1000);
+  log(/Could not load this claim/.test(await p.evaluate(() => document.body.innerText)), 'claim file: network failure shows a retry, not "not found"');
+  mode = 'normal';
+  const again = await p.evaluateHandle(() => [...document.querySelectorAll('button')].find(x => x.textContent.trim() === 'Try again'));
+  await again.asElement().click(); await sleep(1200);
+  log(!!(await p.$('.file-number')), 'Try again opens the claim');
+
   await p.goto(WEB + '/', { waitUntil: 'networkidle0' }); await sleep(4200);
+  const cta = await p.evaluate(() => [...document.querySelectorAll('.btn-primary')].map(b => b.textContent.trim()));
+  log(cta.includes('Go to the claims queue') && !cta.includes('Sign in'), 'about page, signed in: ' + cta.join(', '));
   await p.screenshot({ path: `${out}/about.png` });
   log(errs.length === 0, 'no page errors ' + (errs[0] || ''));
   await b.close(); process.exit(fails ? 1 : 0);

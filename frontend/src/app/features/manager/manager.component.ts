@@ -36,6 +36,7 @@ export class ManagerComponent implements OnInit {
   loadError = signal(false);
   selectedMarket = '';
   summary = signal<AnalyticsSummary | null>(null);
+  summaryError = signal(false);
 
   /** Share of the money already paid out: settled over (outstanding + settled). */
   paidShare(s: AnalyticsSummary): number {
@@ -45,9 +46,17 @@ export class ManagerComponent implements OnInit {
 
 
   ngOnInit() {
-    this.claimService.getAnalyticsSummary().subscribe(data => this.summary.set(data));
+    this.loadSummary();
     this.claimService.getMarkets().subscribe(data => this.markets.set(data));
     this.loadClaims();
+  }
+
+  loadSummary() {
+    this.summaryError.set(false);
+    this.claimService.getAnalyticsSummary().subscribe({
+      next: data => this.summary.set(data),
+      error: () => this.summaryError.set(true)
+    });
   }
 
   loadClaims() {

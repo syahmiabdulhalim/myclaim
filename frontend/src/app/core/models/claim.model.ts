@@ -150,3 +150,11 @@ export interface PublicClaimStatus {
   submittedOn: string;
   updatedAt: string;
 }
+
+/** One page of the staff queue, as GET /claims/queue returns it. */
+export interface QueuePage {
+  items: Claim[];
+  total: number;
+  page: number;
+  size: number;
+}

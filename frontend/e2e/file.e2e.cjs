@@ -29,7 +29,12 @@ fs.writeFileSync(pdf, '%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
     await click({ 'claimant-01': 'Claimant', 'staff-01': 'Staff', 'manager-01': 'Manager' }[user]);
     await click('Sign in', 'button'); await sleep(600);
   }
-  const openClaim = async (no) => { await click(no, 'a'); await page.waitForSelector('.file-number'); await sleep(500); };
+  // The staff queue is paged: where there is a search box, look the claim up first, as an officer would.
+  const findInQueue = async (no) => {
+    const box = await page.$('input[type=search]');
+    if (box) { await box.evaluate(e => { e.value = ''; }); await box.type(no); await sleep(900); }
+  };
+  const openClaim = async (no) => { await findInQueue(no); await click(no, 'a'); await page.waitForSelector('.file-number'); await sleep(500); };
 
   // 1. Claimant files, opens the file, uploads evidence
   await signIn('claimant-01');
@@ -57,6 +62,7 @@ fs.writeFileSync(pdf, '%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
   // 2. Staff picks up in the queue, then works the file
   await signIn('staff-01');
   await page.screenshot({ path: `${out}/staff-queue.png`, fullPage: true });
+  await findInQueue(no);
   const row = await page.evaluateHandle(n => [...document.querySelectorAll('tr')].find(r => r.textContent.includes(n)), no);
   await (await row.asElement().$('button')).click(); await sleep(1000);
   log((await page.evaluate(n => [...document.querySelectorAll('tr')].find(r => r.textContent.includes(n)).textContent, no)).includes('Assigned'), 'pick up from the queue row');

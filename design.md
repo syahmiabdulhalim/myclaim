@@ -5,34 +5,34 @@ The locked system. Every Hallmark run reads this first and the four screens shar
 ## System
 - Genre: modern-minimal
 - Shape: app screen (login, claimant, staff, manager), restyled with each screen's layout kept
-- Theme: brand. Accent #d31145 read from aia.com CSS on 2026-12-21 (.hallmark/brand-spec.md): the colour only, never the AIA name, logo or face
-- Axes: light/grotesk-sans/chromatic-red · posture: restrained
+- Theme: brand. GaMaWorks Insurance logo: the shield's green is the accent and the header field, the wordmark's navy is the ink (see "Brand and states" below)
+- Axes: light/grotesk-sans/chromatic-green · posture: committed (the header bar is the one field of colour)
 
 ## Tokens
 `frontend/src/tokens.css` is the source of truth (Tailwind 4 `@theme static`, so each is a utility: `bg-paper`, `text-ink`, `border-rule`). The roles:
 ```css
---color-paper: oklch(98.5% 0.004 16.2);  --color-paper-2: oklch(96.2% 0.006 16.2);  --color-paper-3: oklch(93% 0.008 16.2);
---color-ink: oklch(24% 0.012 16.2);  --color-ink-2: oklch(38% 0.012 16.2);  --color-muted: oklch(48% 0.012 16.2);
---color-rule: oklch(88% 0.008 16.2);  --color-rule-2: oklch(62% 0.01 16.2) (field edges, 3:1);
---color-accent: oklch(55.5% 0.216 16.2);  --color-accent-2: oklch(47% 0.19 16.2) (hover);  --color-accent-ink: oklch(99% 0.004 16.2);
---color-focus: oklch(55.5% 0.2 16.2);  --color-error / -success / -warn / -warn-ink as declared;
---font-display / --font-body: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif (400, 500, 600);
---radius-card: 6px;  --radius-control: 4px;  --shadow-card: none;  --rule-hair: 1px;
+--color-paper: oklch(98.6% 0.003 262);  --color-paper-2: oklch(96.4% 0.005 262);  --color-paper-3: oklch(93.2% 0.008 262);
+--color-ink: oklch(26% 0.035 262);  --color-ink-2: oklch(38% 0.03 262);  --color-muted: oklch(48% 0.022 262);
+--color-rule: oklch(88.5% 0.008 262);  --color-rule-2: oklch(62% 0.014 262) (field edges, 3:1);
+--color-accent: oklch(47% 0.085 158);  --color-accent-2: oklch(39% 0.075 158) (hover);  --color-accent-ink: oklch(99% 0.004 158);
+--color-field: oklch(33% 0.06 160) (header bar);  --color-focus: oklch(52% 0.1 230);  --color-error / -success / -warn / -warn-ink as declared;
+--font-display / --font-body: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif (400, 500, 600);  --font-mono: "IBM Plex Mono" (claim numbers only);
+--radius-card: 6px;  --radius-control: 4px;  --shadow-card / -pop / -bar: ink-tinted lifts;  --rule-hair: 1px;
 ```
 Type scale is the app scale (1.2 ratio from 16px). Figures that compare use tabular numerals.
 
-## Where red goes
-Red means "act here" or "this is late". The primary button (one filled per screen region), the row's forward step (`.btn-next`, outlined), High priority, an overdue SLA, a non-zero overdue count. Nothing else: statuses are neutral tags, except Pending info (warn), Approved (good), Rejected (bad), Settled (ink).
+## Where colour goes
+Green means "act here": the primary button (one filled per screen region), the row's forward step (`.btn-next`, outlined), the current step on a claim's path, the active side bar item. Brick (`--color-error`, `.tag-alert`) means "this is late or urgent": High priority, an overdue SLA, a non-zero overdue count. Statuses are neutral tags, except Pending info (warn), Approved (good), Rejected (bad), Settled (ink).
 
 ## Controls
 Component classes in `frontend/src/styles.css`, all eight states:
 - `.btn` 40px, `.btn-sm` 32px · `.btn-primary` accent fill · `.btn-next` accent outline · `.btn-quiet` text · `.btn-danger` / `.btn-good` coloured text
 - `.field` / `.field-sm` match the button heights; focus is an inset outline, never a border swap
-- `.tag` (+ `-strong`, `-accent`, `-warn`, `-good`, `-bad`, `-quiet`), sentence case via `codeLabel()`
+- `.tag` (+ `-strong`, `-alert`, `-warn`, `-good`, `-bad`, `-quiet`), sentence case via `codeLabel()`
 - `.table` sentence-case heads, horizontal rules only · `.panel` hairline surface on the `paper-2` page · `.entry` rows inside a panel, never a box in a box
 
 ## Motion
-- Character: still. Colour and a 1px press only, `--dur-micro`; nothing on load; reduced motion ends everything at once.
+- Character: still in the app. Colour and a 1px press only, `--dur-micro`; skeleton rows breathe while loading. The about page alone has an entrance (see below). Reduced motion ends everything at once.
 
 ## Exports
 `frontend/src/tokens.css` (Tailwind 4). DTCG or shadcn blocks on request.

@@ -1,12 +1,10 @@
-const { WEB, API_ROOT, OUT, BUILT_API, toApi, rewrite } = require('./env.cjs');
+const { WEB, API_ROOT, OUT, BUILT_API, toApi, rewrite, seedClaims } = require('./env.cjs');
 const puppeteer = require('puppeteer');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let fails = 0; const log = (ok, m) => { if (!ok) fails++; console.log((ok ? 'PASS ' : 'FAIL ') + m); };
 const API = API_ROOT + '/api/v1';
 (async () => {
-  const tok = (await fetch(API + '/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'staff-01', password: 'password123' }) }).then(x => x.json())).token;
-  const claims = await fetch(API + '/claims', { headers: { Authorization: 'Bearer ' + tok } }).then(x => x.json());
-  const pending = claims.find(c => c.status === 'PENDING_INFO'), review = claims.find(c => c.status === 'IN_REVIEW');
+  const { pending, inReview: review } = await seedClaims();
   const post = body => fetch(API + '/public/claim-status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
   const ok = await post({ claimNumber: review.claimNumber.toLowerCase(), policyNumber: review.policyNumber }).then(async r => [r.status, await r.json()]);
