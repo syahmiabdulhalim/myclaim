@@ -115,4 +115,29 @@ class TriageTest {
         assertEquals(almostDue, claim.getSlaDueAt(), "an earlier deadline is kept");
     }
 
+    @Test
+    void escalationWhilePausedShortensTheSavedTimeLeftButNeverLengthensIt() {
+        when(policyRepository.findById("POL-MY-1001")).thenReturn(Optional.of(policy()));
+        when(claimRepository.countByPolicyNumberAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(anyString(), any(), any()))
+            .thenReturn(0L);
+        OffsetDateTime filedAt = START.plusDays(4).atStartOfDay().atOffset(ZoneOffset.UTC);
+
+        Claim claim = new Claim();
+        claim.setPolicyNumber("POL-MY-1001");
+        claim.setIncidentDate(START.plusDays(3));
+        claim.setStatus(ClaimStatus.IN_REVIEW);             // NORMAL: ~72h left
+        claim.setStatus(ClaimStatus.PENDING_INFO);          // paused with ~72h saved
+        claim.setEstimatedReserve(new BigDecimal("6000"));
+
+        claimService.applyTriage(claim, filedAt);
+        assertEquals("HIGH", claim.getPriority());
+        assertNull(claim.getSlaDueAt(), "still paused");
+        long hours = claim.getSlaPausedSeconds() / 3600;
+        assertTrue(hours >= 35 && hours <= 36, "capped at the HIGH 36h window, got " + hours + "h");
+
+        claim.setSlaPausedSeconds(3600L);
+        claim.setPriority("NORMAL");
+        claimService.applyTriage(claim, filedAt);
+        assertEquals(3600L, claim.getSlaPausedSeconds(), "less time left is kept");
+    }
 }

@@ -48,8 +48,8 @@ A modular monolith claims management system built with Spring Boot and Angular, 
 - [x] **6.4 Kafka Claim Events:** Flyway `V19__claim_event_outbox.sql`; a transactional outbox feeds the `claim-events` topic, consumed by the claimant e-mailer and by a live (SSE) manager dashboard filtered by market.
 
 ## Next Up
-- [ ] Block assigning a claim to an officer who does not work in its market.
-- [ ] Show only the caller's markets in the dashboard and new-claim market pickers.
-- [ ] Shorten a paused SLA if the claim is escalated to `HIGH` while waiting on the claimant.
-- [ ] Check incident dates in the market's time zone (`ClaimService.validateCoverage` allows one day ahead for now).
-- [ ] Make e-mails exactly-once (Kafka delivery is at-least-once, so a rare duplicate e-mail is possible).
+- [x] Block assigning a claim to an officer who does not work in its market.
+- [x] Show only the caller's markets in the dashboard and new-claim market pickers.
+- [x] Shorten a paused SLA if the claim is escalated to `HIGH` while waiting on the claimant.
+- [x] Check incident dates in the market's time zone.
+- [x] Make e-mails exactly-once (each event id is recorded in `claim_email_sent` before sending).

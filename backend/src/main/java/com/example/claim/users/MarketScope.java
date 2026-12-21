@@ -29,6 +29,14 @@ public class MarketScope {
         return Set.copyOf(user.getMarketCodes());
     }
 
+    /** Markets of the officer a claim is being assigned to; 400 unless it is an enabled staff member or manager. */
+    public Set<String> ofOfficer(String username) {
+        AppUser officer = userRepository.findByUsername(username)
+            .filter(u -> u.isEnabled() && !"CLAIMANT".equals(u.getRole()))
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown officer: " + username));
+        return Set.copyOf(officer.getMarketCodes());
+    }
+
     public static boolean allows(Set<String> markets, String marketCode) {
         return markets.isEmpty() || markets.contains(marketCode);
     }

@@ -49,8 +49,9 @@ class OutboxRelayTest {
         c.setStatus(ClaimStatus.IN_REVIEW);
         claimId = claims.saveAndFlush(c).getId();
         audit.log(claimId, "STATUS_UPDATED", "staff-01", "IN_REVIEW", "APPROVED", "test");
-        // The scheduled relay may already have sent it, so count the row whether sent or not.
         assertEquals(1, jdbc.sql("SELECT count(*) FROM claim_event_outbox WHERE claim_id = ?").param(claimId).query(Long.class).single());
+
+        assertEquals(1, unsent(claimId), "no scheduled relay in tests (SchedulingConfig), so nothing took it yet");
 
         relay.relay();
         relay.relay(); // a second run must not send it again

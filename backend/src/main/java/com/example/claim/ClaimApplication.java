@@ -3,8 +3,7 @@ package com.example.claim;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
-// Scheduling sweeps old rate-limit windows; async keeps e-mail off the request thread.
-@org.springframework.scheduling.annotation.EnableScheduling
+// Async keeps e-mail off the request thread. Scheduling is in SchedulingConfig.
 @org.springframework.scheduling.annotation.EnableAsync
 @SpringBootApplication
 public class ClaimApplication {

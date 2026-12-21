@@ -49,7 +49,7 @@ export class ClaimantComponent implements OnInit {
   incidentDetails: any = {};
 
   ngOnInit() {
-    this.claimService.getMarkets().subscribe(data => this.markets.set(data));
+    this.claimService.getMarkets(true).subscribe(data => this.markets.set(data));
     this.claimService.getLobs().subscribe(data => this.lobs.set(data));
     this.loadMyClaims();
   }

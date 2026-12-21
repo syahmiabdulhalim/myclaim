@@ -26,8 +26,11 @@ public class KafkaClaimEventListener {
         return TopicBuilder.name(ClaimEvent.TOPIC).partitions(3).replicas(1).build();
     }
 
-    /** One group for the whole cluster: each e-mail is sent by one instance (at least once). */
-    @KafkaListener(topics = ClaimEvent.TOPIC, groupId = "claim-email")
+    /**
+     * One group for the whole cluster: each event reaches one instance; ClaimStatusNotifier skips redeliveries.
+     * A new group starts at the earliest offset, so events sent before it joined still get their e-mail.
+     */
+    @KafkaListener(topics = ClaimEvent.TOPIC, groupId = "claim-email", properties = "auto.offset.reset=earliest")
     void email(String event) {
         notifier.on(json.readValue(event, ClaimEvent.class));
     }

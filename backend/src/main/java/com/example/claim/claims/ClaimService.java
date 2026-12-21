@@ -129,6 +129,10 @@ public class ClaimService {
         Claim claim = getClaimForUser(id, auth);
         ClaimStatus fromStatus = claim.getStatus();
         validateTransition(fromStatus, ClaimStatus.ASSIGNED);
+        if (!MarketScope.allows(marketScope.ofOfficer(officerId), claim.getMarketCode())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Officer " + officerId + " does not work in market " + claim.getMarketCode());
+        }
 
         claim.setAssignedOfficerId(officerId);
         claim.setStatus(ClaimStatus.ASSIGNED);
@@ -188,6 +192,11 @@ public class ClaimService {
                 claim.setSlaDueAt(highDue);
             }
         }
+        // Paused (PENDING_INFO, only reached from IN_REVIEW): cap the saved time left at the HIGH IN_REVIEW window.
+        if (escalated && claim.getSlaPausedSeconds() != null) {
+            long highSeconds = java.time.Duration.between(Instant.now(), calculateSlaDueAt(ClaimStatus.IN_REVIEW, "HIGH")).getSeconds();
+            claim.setSlaPausedSeconds(Math.min(claim.getSlaPausedSeconds(), highSeconds));
+        }
     }
 
     private void checkMoneyBeforeTransition(Claim claim, ClaimStatus target) {
@@ -200,8 +209,10 @@ public class ClaimService {
     }
 
     void validateCoverage(String policyNumber, String claimantId, String marketCode, String lobCode, LocalDate incidentDate) {
-        // shortcut: server runs in UTC while APAC users are up to UTC+10, so allow one day ahead; use the market's time zone if this matters.
-        if (incidentDate.isAfter(LocalDate.now().plusDays(1))) {
+        java.time.ZoneId zone = marketRepository.findById(marketCode)
+            .map(m -> java.time.ZoneId.of(m.getTimeZone()))
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid market code: " + marketCode));
+        if (incidentDate.isAfter(LocalDate.now(zone))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Incident date cannot be in the future");
         }
         // Same message for "missing" and "someone else's" so claimants can't probe other people's policy numbers.

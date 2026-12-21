@@ -8,8 +8,9 @@ export class ClaimService {
   private http = inject(HttpClient);
   private baseUrl = environment.apiBaseUrl;
 
-  getMarkets(): Observable<Market[]> {
-    return this.http.get<Market[]>(`${this.baseUrl}/reference/markets`);
+  /** mine: only the markets the caller works in (for pickers); otherwise every active market. */
+  getMarkets(mine = false): Observable<Market[]> {
+    return this.http.get<Market[]>(`${this.baseUrl}/reference/markets`, { params: { mine } });
   }
 
   getLobs(): Observable<LineOfBusiness[]> {

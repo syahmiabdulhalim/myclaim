@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.test.context.EmbeddedKafka;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.util.UUID;
@@ -20,7 +21,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 /** The real path: outbox -> relay -> Kafka topic -> e-mail consumer and dashboard consumer. */
-@SpringBootTest(properties = "spring.kafka.bootstrap-servers=${spring.embedded.kafka.brokers}")
+// Needs the scheduled relay; DirtiesContext stops it afterwards so it cannot take later tests' events.
+@SpringBootTest(properties = {"spring.kafka.bootstrap-servers=${spring.embedded.kafka.brokers}", "app.scheduling.enabled=true"})
+@DirtiesContext
 @EmbeddedKafka(partitions = 1, topics = ClaimEvent.TOPIC)
 class KafkaClaimEventsTest {
 
@@ -29,6 +32,7 @@ class KafkaClaimEventsTest {
     @Autowired JdbcClient jdbc;
     @MockitoBean ClaimStatusNotifier notifier;
     @MockitoBean DashboardStream dashboard;
+    @Autowired org.springframework.kafka.config.KafkaListenerEndpointRegistry listeners;
 
     private UUID claimId;
 
@@ -40,7 +44,16 @@ class KafkaClaimEventsTest {
     }
 
     @Test
-    void aClaimMoveReachesBothConsumersThroughKafka() {
+    void aClaimMoveReachesBothConsumersThroughKafka() throws InterruptedException {
+        // The dashboard group starts at "latest": an event sent before it owns its partitions is skipped, so wait for that.
+        long deadline = System.currentTimeMillis() + 30_000;
+        for (var c : listeners.getListenerContainers()) {
+            while (c.getAssignedPartitions() == null || c.getAssignedPartitions().isEmpty()) {
+                assertTrue(System.currentTimeMillis() < deadline, "Kafka consumers never got their partitions");
+                Thread.sleep(100);
+            }
+        }
+
         Claim c = new Claim();
         c.setClaimNumber("CLM-KAFKA-" + UUID.randomUUID().toString().substring(0, 6));
         c.setPolicyNumber("KAFKA-POL");
@@ -53,7 +66,7 @@ class KafkaClaimEventsTest {
 
         audit.log(claimId, "STATUS_UPDATED", "staff-01", "IN_REVIEW", "APPROVED", "test");
 
-        // The relay runs every second; the consumers join the topic on start-up.
+        // The relay runs every second.
         ArgumentCaptor<ClaimEvent> mail = ArgumentCaptor.forClass(ClaimEvent.class);
         verify(notifier, timeout(30_000).atLeastOnce()).on(mail.capture());
         verify(dashboard, timeout(30_000).atLeastOnce()).on(any());

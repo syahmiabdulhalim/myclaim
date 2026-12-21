@@ -24,6 +24,7 @@ import static org.mockito.Mockito.when;
 class PolicyCoverageTest {
 
     @Mock private PolicyRepository policyRepository;
+    @Mock private com.example.claim.reference.MarketRepository marketRepository;
     @InjectMocks private ClaimService claimService;
 
     private static final LocalDate IN_PERIOD = LocalDate.of(2025, 6, 1);
@@ -39,6 +40,13 @@ class PolicyCoverageTest {
         policy.setEffectiveTo(LocalDate.of(2025, 12, 31));
         policy.setSumInsured(new BigDecimal("80000.00"));
         when(policyRepository.findById("POL-MY-1001")).thenReturn(Optional.of(policy));
+        marketIn("Asia/Kuala_Lumpur");
+    }
+
+    private void marketIn(String zone) {
+        var market = new com.example.claim.reference.Market();
+        market.setTimeZone(zone);
+        when(marketRepository.findById(org.mockito.ArgumentMatchers.anyString())).thenReturn(Optional.of(market));
     }
 
     private String rejection(String policyNo, String claimant, String market, String lob, LocalDate date) {
@@ -79,4 +87,15 @@ class PolicyCoverageTest {
         assertTrue(rejection("POL-MY-1001", "claimant-01", "MY", "MOTOR", LocalDate.now().plusDays(5)).contains("future"));
     }
 
+    @Test
+    void futureIsJudgedInTheMarketsTimeZone() {
+        // UTC+14 and UTC-11 are 25h apart, so this date is always "today" in one and the future in the other.
+        LocalDate kiritimatiToday = LocalDate.now(java.time.ZoneId.of("Pacific/Kiritimati"));
+
+        marketIn("Pacific/Kiritimati");
+        assertFalse(rejection("POL-MY-1001", "claimant-01", "MY", "MOTOR", kiritimatiToday).contains("future"));
+
+        marketIn("Pacific/Pago_Pago");
+        assertTrue(rejection("POL-MY-1001", "claimant-01", "MY", "MOTOR", kiritimatiToday).contains("future"));
+    }
 }

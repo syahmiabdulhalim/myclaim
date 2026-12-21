@@ -84,5 +84,7 @@ public class OutboxRelay {
     @Scheduled(fixedDelay = 1, timeUnit = TimeUnit.HOURS)
     public void purgeSent() {
         jdbc.sql("DELETE FROM claim_event_outbox WHERE sent_at < NOW() - INTERVAL '7 days'").update();
+        // Far longer than any redelivery; the outbox id sequence never reuses ids, so old rows only cost space.
+        jdbc.sql("DELETE FROM claim_email_sent WHERE sent_at < NOW() - INTERVAL '30 days'").update();
     }
 }

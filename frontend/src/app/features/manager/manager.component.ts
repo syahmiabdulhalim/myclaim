@@ -73,7 +73,7 @@ export class ManagerComponent implements OnInit {
     this.listen();
     this.destroyRef.onDestroy(() => { clearTimeout(this.reloadTimer); this.events?.close(); });
     this.loadSummary();
-    this.claimService.getMarkets().subscribe(data => this.markets.set(data));
+    this.claimService.getMarkets(true).subscribe(data => this.markets.set(data));
     this.loadClaims();
   }
 

@@ -152,3 +152,26 @@ A running log of architectural decisions, bugs hit, and lessons learned while bu
 - Officer assignment and market pickers should respect market scope.
 - Shorten a paused SLA on escalation to `HIGH`; check incident dates in the market's time zone.
 - Revert the temporary `apiBaseUrl` (port 8082) in `frontend/src/environments/environment.ts` before committing.
+
+
+---
+
+## 2026-12-22 — Next Up cleared: market scope, SLA, time zones, e-mail
+
+### Key Achievements
+- **Officer assignment respects market scope.** `ClaimService.assignClaim` checks the officer's markets through `MarketScope.ofOfficer`. It returns `400` for an unknown, disabled or claimant account, and for an officer outside the claim's market.
+- **Market pickers show the caller's markets.** `GET /reference/markets?mine=true` filters by `MarketScope`. The manager dashboard and the new-claim form use it. The Users page still lists every market, because managers grant markets to others.
+- **Paused SLA shortens on escalation.** If `applyTriage` escalates a claim to `HIGH` while it waits in `PENDING_INFO`, it caps the saved `sla_paused_seconds` at the `HIGH` `IN_REVIEW` window (36h), and never lengthens it. `PENDING_INFO` is only reachable from `IN_REVIEW`, so that stage is fixed.
+- **Incident dates in the market's time zone (`V20`).** `markets.time_zone` holds an IANA zone. `validateCoverage` rejects dates after the market's local today, which replaces the old "one day ahead in UTC" allowance. Markets spanning zones use the easternmost one: Indonesia uses `Asia/Jayapura` and Australia uses `Australia/Sydney`.
+- **E-mail once per event (`V21`).** `ClaimStatusNotifier` records the outbox event id in `claim_email_sent` (`ON CONFLICT DO NOTHING`, in its own `REQUIRES_NEW` transaction) before sending, so a Kafka redelivery is skipped. `OutboxRelay.purgeSent` drops rows older than 30 days.
+- **`apiBaseUrl` reverted** to `http://localhost:8081/api/v1`.
+- **`claim-email` starts at `earliest` (`V22`).** A new consumer group no longer misses events sent before it joined. `V22` marks every already-relayed outbox event as e-mailed, so the first replay sends nothing twice.
+
+### Issues Hit & Lessons Learned
+1. **Exactly-once e-mail is really "one send attempt per event".** SMTP cannot take part in a transaction, so the id is recorded first. A failed send is logged and not retried, which `Mailer` already did before this change.
+2. **`KafkaClaimEventsTest` is flaky in the full suite** (88/89 passed against a throwaway PostgreSQL 16). It passes on its own. The likely cause is that other cached Spring test contexts without Kafka run `OutboxRelay` on the same database and take the event in-process first.
+3. **Mocks must cover every market a test touches.** `validateCoverage` now looks up the market, so `PolicyCoverageTest` stubs `MarketRepository.findById` for any code.
+
+### Next Steps
+- ~~Fix the flaky `KafkaClaimEventsTest`.~~ Done. The real cause was that both consumer groups start at `auto.offset.reset=latest`, so an event relayed before they owned their partitions was skipped. The test now waits for partition assignment. Scheduling is also off in tests (`SchedulingConfig`, `src/test/resources/config/application.properties`), and only the Kafka test turns it on, with `@DirtiesContext`.
+- ~~Check the market pickers, officer assignment and port 8081 in the browser.~~ Done on the rebuilt Docker stack with Playwright: the Users page offers all 7 markets; a MY-only manager's dashboard picker shows only MY; assigning a MY claim to an SG-only officer returns `400`; staff pick-up works; every API call goes to `localhost:8081`.
