@@ -151,7 +151,9 @@ jobs:
       - name: Wait for both to answer
         run: |
           for i in $(seq 1 60); do
-            curl -sf http://localhost:8081/api/v1/markets > /dev/null && curl -sf http://localhost:4200 > /dev/null && exit 0
+            # Any HTTP answer means the API is up; it rightly asks for a token, so a 401 counts.
+            api=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8081/api/v1/reference/markets)
+            [ "$api" != "000" ] && curl -sf http://localhost:4200 > /dev/null && exit 0
             sleep 3
           done
           echo "API or web app did not start"; tail -50 api.log; tail -20 web.log; exit 1
